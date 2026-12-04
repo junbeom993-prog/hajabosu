@@ -268,6 +268,12 @@ body.ro .chip input{pointer-events:none}
 .ltbl th{position:sticky;top:0;background:#f9fafb;border-bottom:1px solid var(--line);padding:8px 6px;font-size:12px;color:var(--sub);font-weight:700;text-align:center;z-index:1}
 .ltbl td{border-bottom:1px solid var(--line2);padding:2px 3px;vertical-align:middle;font-variant-numeric:tabular-nums}
 .ltbl tr:hover td{background:#fafcff}
+.ltbl select.isel{border:1px solid transparent;background:transparent;border-radius:5px;padding:4px 2px;font-size:13px;max-width:7.5em}
+.ltbl select.isel:hover,.ltbl select.isel:focus{border-color:var(--line);background:#fff}
+.ltbl td.cmp{white-space:nowrap}
+.ltbl .nh{border:1px solid var(--line);background:#fff;border-radius:5px;font-size:11px;padding:3px 6px;color:var(--sub);cursor:pointer;margin-left:3px}
+.ltbl .nh:hover{border-color:var(--warn);color:var(--warn)}
+.ltbl .nh.on{background:#fff4e5;border-color:var(--warn);color:#b54708;font-weight:700}
 .ndlink{color:var(--warn);font-weight:700;cursor:pointer;text-decoration:underline}
 .ltbl tr.grp td{background:#f3f6fa;font-weight:700;font-size:12.5px;padding:8px 10px;color:var(--ink,#222);position:sticky;top:33px}
 .ltbl tr.grp .dot{margin-right:6px}
@@ -406,7 +412,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1014';
+const APPVER='2026.12.04-1023';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -438,7 +444,9 @@ const days=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2400)}
 const byDate=k=>(a,b)=>(a[k]||'9').localeCompare(b[k]||'9');
 function colorOf(name){if(!name)return '#868e96';if(S.colors[name])return S.colors[name];const names=insNames();const i=names.indexOf(name);return PALETTE[(i<0?names.length:i)%PALETTE.length]}
-const insNames=()=>[...new Set([...P.map(p=>p.inspector),...C.map(c=>c.inspector),...Object.keys(S.colors)].filter(Boolean))].sort();
+const STAFF0=['김동일','우병훈','유승범','유은지','한원석','황경호','황준범'];
+const staffNames=()=>Array.isArray(S.staff)?S.staff.filter(Boolean):[...new Set([...STAFF0,...P.map(p=>p.inspector),...Object.keys(S.colors)].filter(Boolean))].sort();
+const insNames=()=>[...new Set([...staffNames(),...P.map(p=>p.inspector),...C.map(c=>c.inspector)].filter(Boolean))];
 
 /* ---------- GitHub 저장 ----------
    비공개 저장소(예: hajabosu-data)에 data.json · photos/ · docs/ · backups/ 를 저장합니다.
@@ -1068,6 +1076,8 @@ $('#bBackup').onclick=async()=>{try{const d=await readAll();dl(new Blob([JSON.st
 
 /* ---------- 예산 집행 (계정별 사용현황) ---------- */
 let ledAcct='sum',ledQ='',ledIns='';
+const insSel=p=>{const L=staffNames(),v=p.inspector||'';return `<select class="isel" data-lid="${esc(p.id)}" data-lf="inspector"><option value="">- 미지정 -</option>${(v&&!L.includes(v)?[v,...L]:L).map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</select>`};
+const nhBtn=p=>`<button class="nh ${p.noHw?'on':''}" data-hw="${esc(p.id)}" data-nh="${esc(p.id)}" title="하자관리가 필요 없는 건(구매·측정·A/S 등)">${p.noHw?'✓ 하자 대상 아님':'하자 대상 아님'}</button>`;
 const noDate=()=>P.filter(p=>!p.noHw&&!p.endDate&&!p.completed);
 const MONTHS=[3,4,5,6,7,8,9,10,11,12,1,2];
 const acctList=()=>S.accounts||[];
@@ -1112,11 +1122,11 @@ function renderLedAcct(){
       <td>${I('regDate',p.regDate,'type="date"')}</td><td>${I('kind',p.kind,'list="kindSug" style="width:5.5em"')}</td>
       <td class="w">${I('name',p.name,'placeholder="공사 내용"')}</td>
       <td class="per">${I('startDate',p.startDate,'type="date"')}<span>~</span>${I('endDate',p.endDate,'type="date"')}</td>
-      <td>${I('completed',p.completed,'type="date" title="비우면 공사 종료일이 준공일이 됩니다"'+(p.completedManual?' class="man"':''))}</td>
+      <td class="cmp">${I('completed',p.completed,'type="date" title="비우면 공사 종료일이 준공일이 됩니다"'+(p.completedManual?' class="man"':''))}${nhBtn(p)}</td>
       <td>${I('contract',p.contract?Number(p.contract).toLocaleString():'','inputmode="numeric" class="num"')}</td>
       <td class="calc" data-cum="${id}">${cum.toLocaleString()}</td><td class="calc" data-rem="${id}" style="color:${b&&b-cum<0?'var(--red)':'inherit'}">${b?(b-cum).toLocaleString():''}</td>
       ${a.gong?`<td>${I('gong',p.gong,'list="gongSug" style="width:4.5em"')}</td>`:''}
-      <td>${I('contractor',p.contractor,'style="width:9em"')}</td><td>${I('inspector',p.inspector,'list="insSug" style="width:5em"')}</td>
+      <td>${I('contractor',p.contractor,'style="width:9em"')}</td><td>${insSel(p)}</td>
       <td class="hw" data-hwcell="${id}">${hwCell(p)}</td><td>${I('note',p.note,'style="width:7em"')}</td>
       <td><button class="x" data-ldel="${id}" title="이 행 삭제">×</button></td></tr>`}).join('');
   $('#ledMain').innerHTML=`<div class="ledhead"><div><h2>[ ${esc(a.name)} 사용현황 ]</h2><p class="hint">공사기간·준공일을 넣으면 <b>하자관리부와 달력에 자동 등록</b>됩니다. 하자관리가 필요 없는 건(청소·측정·구매 등)은 ⊘로 제외하세요.</p></div>
@@ -1138,16 +1148,16 @@ function renderLedNodate(){
   let last=null,i=0;
   const rows=L.map(p=>{const id=esc(p.id),I=(f,v,x='')=>`<input data-lid="${id}" data-lf="${f}" value="${esc(v??'')}" ${x}>`;let g='';
     if((p.inspector||'')!==last){last=p.inspector||'';g=`<tr class="grp"><td colspan="12"><span class="dot" style="background:${colorOf(last)}"></span>${esc(last||'담당자 미지정')} <span class="hint">${L.filter(x=>(x.inspector||'')===last).length}건</span></td></tr>`}
-    return g+`<tr data-row="${id}"><td class="no">${++i}</td>
-      <td style="white-space:nowrap">${I('inspector',p.inspector,'list="insSug" style="width:5em"')}${!p.inspector&&me?`<button class="btn mine" data-mine="${id}" title="내가 담당하는 공사로 지정">내 담당</button>`:''}</td><td class="acn">${esc((acctOf(p.acct)||{}).name||'(하자관리 공사)')}</td>
+    return g+`<tr data-row="${id}" class="${p.noHw?'nohw':''}"><td class="no">${++i}</td>
+      <td>${insSel(p)}</td><td class="acn">${esc((acctOf(p.acct)||{}).name||'(하자관리 공사)')}</td>
       <td>${I('regDate',p.regDate,'type="date"')}</td>
       <td class="w">${I('name',p.name,'placeholder="공사 내용"')}</td>
       <td class="per">${I('startDate',p.startDate,'type="date"')}<span>~</span>${I('endDate',p.endDate,'type="date"')}</td>
-      <td>${I('completed',p.completed,'type="date" title="비우면 공사 종료일이 준공일이 됩니다"'+(p.completedManual?' class="man"':''))}</td>
+      <td class="cmp">${I('completed',p.completed,'type="date" title="비우면 공사 종료일이 준공일이 됩니다"'+(p.completedManual?' class="man"':''))}${nhBtn(p)}</td>
       <td class="calc">${(+p.contract||0).toLocaleString()}</td>
       <td>${I('contractor',p.contractor,'style="width:9em"')}</td>
       <td class="hw" data-hwcell="${id}">${hwCell(p)}</td><td>${I('note',p.note,'style="width:7em"')}</td><td></td></tr>`}).join('');
-  $('#ledMain').innerHTML=`<div class="ledhead"><div><h2>📅 공사기간·준공일 미입력 <span class="hint" style="font-size:14px">${all.length}건</span></h2><p class="hint">담당자별로 모았습니다. <b>공사기간(착공~종료)</b>이나 <b>준공일</b>을 넣으면 하자관리부·달력에 자동 등록되고, 다음에 이 목록에서 빠집니다.<br>내 공사가 아닌 건 담당 칸을 바꾸고, 하자관리가 필요 없는 건(구매·측정·A/S 등)은 ⊘로 빼 주세요.</p></div></div>
+  $('#ledMain').innerHTML=`<div class="ledhead"><div><h2>📅 공사기간·준공일 미입력 <span class="hint" style="font-size:14px">${all.length}건</span></h2><p class="hint">담당자별로 모았습니다. <b>공사기간(착공~종료)</b>이나 <b>준공일</b>을 넣으면 하자관리부·달력에 자동 등록되고, 다음에 이 목록에서 빠집니다.<br>담당 칸에서 이름을 고르고, 하자관리가 필요 없는 건(구매·측정·A/S 등)은 준공일 옆 <b>[하자 대상 아님]</b>을 누르세요. 다시 누르면 되돌아갑니다.</p></div></div>
   <div class="ledsum"><div style="flex:1;display:flex;gap:6px;flex-wrap:wrap">
     <select id="ledIns" class="in" style="max-width:220px"><option value="">담당자 전체 (${all.length})</option>${names.filter(cntOf).map(n=>`<option value="${esc(n)}" ${ledIns===n?'selected':''}>${esc(n)} (${cntOf(n)})</option>`).join('')}<option value="-" ${ledIns==='-'?'selected':''}>담당자 미지정 (${cntOf('')})</option></select>
     ${me&&cntOf(me)?`<button class="btn" data-onlyme="1">내 것만 보기 (${cntOf(me)})</button>`:''}</div>
@@ -1172,7 +1182,7 @@ $('#ledView').addEventListener('click',e=>{const t=e.target;
   if(RO)return;
   if(t.id==='ledAdd'){const p=newLedRec(ledAcct);P.push(p);saveP(p);ledQ='';renderLedger();const el=document.querySelector(`[data-lid="${p.id}"][data-lf="name"]`);if(el){el.scrollIntoView({block:'center'});el.focus()}return}
   if(t.dataset.ldel){const p=P.find(x=>x.id===t.dataset.ldel);arm(t,'×',()=>{P=P.filter(x=>x!==p);queue('projects',p.id,0);renderLedger();toast('삭제했습니다')});return}
-  if(t.dataset.hw){const p=P.find(x=>x.id===t.dataset.hw);p.noHw=!p.noHw;saveP(p);document.querySelector(`[data-hwcell="${p.id}"]`).innerHTML=hwCell(p);document.querySelector(`[data-row="${p.id}"]`).classList.toggle('nohw',!!p.noHw);toast(p.noHw?'하자관리 대상에서 제외했습니다':'하자관리 대상으로 되돌렸습니다');return}
+  if(t.dataset.hw){const p=P.find(x=>x.id===t.dataset.hw);p.noHw=!p.noHw;saveP(p);document.querySelector(`[data-hwcell="${p.id}"]`).innerHTML=hwCell(p);document.querySelector(`[data-row="${p.id}"]`).classList.toggle('nohw',!!p.noHw);const nb=document.querySelector(`[data-nh="${p.id}"]`);if(nb)nb.outerHTML=nhBtn(p);toast(p.noHw?'하자관리 대상에서 제외했습니다':'하자관리 대상으로 되돌렸습니다');return}
   if(t.dataset.hwgo){sel=t.dataset.hwgo;goTab('proj',{st:'all'});return}
   if(t.dataset.onlyme){ledIns=me;renderLedNodate();return}
   if(t.dataset.mine){const p=P.find(x=>x.id===t.dataset.mine);if(!p||!me)return;p.inspector=me;saveP(p);const el=document.querySelector(`[data-lid="${p.id}"][data-lf="inspector"]`);if(el)el.value=me;t.remove();toast(`${me} 담당으로 지정했습니다`);return}});
@@ -1277,14 +1287,8 @@ const grpHTML=g=>`<div class="f"><label>분야 <input class="cg in" value="${esc
 const insRow=(n,c)=>`<div class="insrow inl" style="margin-bottom:6px"><input type="color" value="${c}" class="ic"><input class="in iname" value="${esc(n)}" style="max-width:200px"><button class="x" data-delins title="목록에서 빼기">×</button></div>`;
 $('#bSet').onclick=()=>{
   openModal(`<h2>설정 <span class="hint">(모든 담당자에게 공통 적용)</span></h2>
-  <div class="sec"><h2>담당자 · 달력 색상</h2><div id="insRows">${insNames().map(n=>insRow(n,colorOf(n))).join('')}</div>
-    <div class="add"><input id="newIns" placeholder="담당자 이름 추가"><button id="addIns">추가</button></div><div class="hint" style="margin-top:6px">이름을 바꾸면 그 담당자의 공사도 함께 바뀝니다.</div></div>
-  <div class="sec"><h2>기본값 · 검사 주기</h2>
-    <div class="g3"><div class="f"><label>검사 주기</label><select id="s_per">${[[1,'매월'],[3,'분기'],[6,'반기'],[12,'매년']].map(([v,l])=>`<option value="${v}" ${+S.period===v?'selected':''}>${l}</option>`).join('')}</select></div>
-    <div class="f"><label>기본 하자보증 비율 (%)</label><input id="s_rate" type="number" step="0.1" value="${esc(S.defRate)}"></div>
-    <div class="f"><label>기본 책임기간 (개월)</label><input id="s_mon" type="number" value="${esc(S.defMonths)}"></div></div>
-    <div class="g2"><div class="f"><label>새 공사 기본 계약상대자</label><input id="s_ct" value="${esc(S.defContractor)}"></div><div class="f"><label>기본 연락처</label><input id="s_ph" value="${esc(S.defPhone)}"></div>
-    <div class="f"><label>기본 주소</label><input id="s_ad" value="${esc(S.defAddress)}"></div><div class="f"><label>기본 확인자</label><input id="s_cf" value="${esc(S.defConfirmer)}"></div></div></div>
+  <div class="sec"><h2>담당자 · 달력 색상</h2><div id="insRows">${staffNames().map(n=>insRow(n,colorOf(n))).join('')}</div>
+    <div class="add"><input id="newIns" placeholder="담당자 이름 추가"><button id="addIns">추가</button></div><div class="hint" style="margin-top:6px">여기 있는 이름이 담당 칸 선택 목록에 나옵니다. 이름을 바꾸면 그 담당자의 공사도 함께 바뀝니다. ×로 빼도 이미 지정된 공사의 담당은 그대로 남습니다.</div></div>
   <div class="sec"><h2>프로그램 업데이트 <span class="hint">현재 버전 ${esc(APPVER)}</span></h2><p class="hint" style="margin:0 0 8px">새 버전 파일(index.html)을 받으면 여기에 한 번만 올리세요. 모든 사람이 <b>새로고침(F5)</b>만 하면 새 버전으로 바뀝니다. 비밀번호·자료는 그대로입니다.</p>
     <label class="btn pri" style="cursor:pointer">새 버전 파일 올리기<input type="file" id="upApp" accept=".html,.htm" hidden></label></div>
   <div class="sec"><h2>자료 저장 위치</h2><p class="hint" style="margin:0">GitHub 비공개 저장소: <b>github.com/${esc(G.repo)}</b> (data.json · photos · docs · backups)<br>로그인 이름: ${esc(me||'')}<br>담당자에게는 이 페이지 주소와 팀 비밀번호를 알려 주세요: <b>${esc(pageURL())}</b></p></div>
@@ -1294,16 +1298,13 @@ $('#bSet').onclick=()=>{
     <div class="f" style="margin-top:8px;max-width:200px"><label>관리부 공종 칸 최소 행 수</label><input id="s_rows" type="number" value="${esc(S.minRows)}"></div></div>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-m="x">취소</button><button class="btn pri" data-m="ok">저장</button></div>`,(m,el)=>{
     if(m!=='ok')return;
-    const before=insNames(),rows=[...el.querySelectorAll('.insrow')];
+    const before=staffNames(),rows=[...el.querySelectorAll('.insrow')];
     const colors={};rows.forEach(r=>{const n=r.querySelector('.iname').value.trim();if(n)colors[n]=r.querySelector('.ic').value});
     rows.forEach((r,i)=>{const old=before[i],n=r.querySelector('.iname').value.trim();if(old&&n&&old!==n){P.filter(p=>p.inspector===old).forEach(p=>{p.inspector=n;saveP(p)});C.filter(c=>c.inspector===old).forEach(c=>{c.inspector=n;saveC(c)})}});
-    S.colors=colors;
+    S.colors=Object.assign({},S.colors,colors);S.staff=rows.map(r=>r.querySelector('.iname').value.trim()).filter(Boolean);
     const cats=[...el.querySelectorAll('.cat')].map(c=>({trade:c.querySelector('.ct').value.trim(),groups:[...c.querySelectorAll('.cg')].map((g,i)=>({name:g.value.trim(),items:c.querySelectorAll('.ci')[i].value.split('\n').map(s=>s.trim()).filter(Boolean)})).filter(g=>g.name)})).filter(c=>c.trade);
     if(cats.length)S.catalog=cats;
-    const np=+$('#s_per').value;if(np!==+S.period){S.period=np;curB=bIdx(today())}
-    S.defRate=+$('#s_rate').value||0;S.defMonths=+$('#s_mon').value||26;
     S.tplOk=$('#s_ok').value;S.tplBad=$('#s_bad').value;S.autoKind=$('#s_kind').checked;S.minRows=+$('#s_rows').value||13;
-    S.defContractor=$('#s_ct').value;S.defPhone=$('#s_ph').value;S.defAddress=$('#s_ad').value;S.defConfirmer=$('#s_cf').value;
     saveSettings();all();toast('설정을 저장했습니다')})};
 
 const CONFIG=/*__CONFIG__*/{"repo":"","enc":null,"team":"건국대학교병원 건축시설팀"}/*__END__*/;
