@@ -417,7 +417,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1037';
+const APPVER='2026.12.04-1043';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -462,7 +462,10 @@ let G={repo:'',tok:'',sha:null,ok:false},base={settings:{},projects:{},certs:{}}
 const ghH=(x)=>Object.assign({Authorization:'Bearer '+G.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},x||{});
 const enc64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
 const dec64=b=>{const s=atob(b.replace(/\s/g,'')),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
-const cpath=p=>`${GH}/repos/${G.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
+const cpath=(p,repo)=>`${GH}/repos/${repo||G.repo}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
+/* 사진 저장소: 'owner/repo::파일명' 이면 그 저장소, 아니면 자료 저장소 */
+const phRepo=()=>(S&&S.photoRepo)||G.repo;
+const splitPh=n=>{const i=String(n).indexOf('::');return i<0?[null,n]:[n.slice(0,i),n.slice(i+2)]};
 async function ghj(url,opt={}){const r=await fetch(url,Object.assign({cache:'no-cache'},opt,{headers:ghH(opt.headers)}));
   if(!r.ok){const e=new Error(r.status+' '+(await r.text()).slice(0,180));e.status=r.status;throw e}return r.status===204?null:r.json()}
 async function connectGitHub(){const r=await ghj(`${GH}/repos/${G.repo}`);if(r.permissions&&!r.permissions.push)throw new Error('이 토큰으로는 저장소에 쓸 수 없습니다 (Contents 읽기·쓰기 권한 필요)');G.ok=true}
@@ -536,21 +539,22 @@ async function putText(path,text,msg){let sha;try{sha=(await ghj(cpath(path))).s
   const body={message:msg||path,content:enc64(new TextEncoder().encode(text))};if(sha)body.sha=sha;
   const r=await fetch(cpath(path),{method:'PUT',headers:ghH({'Content-Type':'application/json'}),body:JSON.stringify(body)});if(!r.ok)throw new Error('업로드 실패 '+r.status)}
 async function getText(path){const r=await fetch(cpath(path),{cache:'no-cache',headers:ghH({Accept:'application/vnd.github.raw'})});if(r.status===404)return null;if(!r.ok)throw new Error('read '+r.status);return r.text()}
-async function putFile(sub,name,blob){
+async function putFile(sub,name,blob,repo){
   if(blob.size>50*1024*1024)throw new Error('50MB가 넘는 파일은 올릴 수 없습니다');
-  const r=await fetch(cpath(sub+'/'+name),{method:'PUT',headers:ghH({'Content-Type':'application/json'}),body:JSON.stringify({message:`${me||''} 파일 추가: ${name}`,content:enc64(new Uint8Array(await blob.arrayBuffer()))})});
+  const r=await fetch(cpath(sub+'/'+name,repo),{method:'PUT',headers:ghH({'Content-Type':'application/json'}),body:JSON.stringify({message:`${me||''} 파일 추가: ${name}`,content:enc64(new Uint8Array(await blob.arrayBuffer()))})});
   if(!r.ok)throw new Error('업로드 실패 '+r.status)}
-async function getFile(sub,name){
-  const r=await fetch(cpath(sub+'/'+name),{headers:ghH({Accept:'application/vnd.github.raw'})});
+async function getFile(sub,name){const [rp,nm]=splitPh(name);
+  const r=await fetch(cpath(sub+'/'+nm,rp),{headers:ghH({Accept:'application/vnd.github.raw'})});
   if(!r.ok)throw new Error('download '+r.status);return r.blob()}
-async function delFile(sub,name){try{const m=await ghj(cpath(sub+'/'+name));await fetch(cpath(sub+'/'+name),{method:'DELETE',headers:ghH({'Content-Type':'application/json'}),body:JSON.stringify({message:'파일 삭제: '+name,sha:m.sha})})}catch(e){}}
+async function delFile(sub,name){const [rp,nm]=splitPh(name);try{const m=await ghj(cpath(sub+'/'+nm,rp));await fetch(cpath(sub+'/'+nm,rp),{method:'DELETE',headers:ghH({'Content-Type':'application/json'}),body:JSON.stringify({message:'파일 삭제: '+name,sha:m.sha})})}catch(e){}}
 const phCache=new Map();
 async function phURL(name){if(phCache.has(name))return phCache.get(name);
   const p=(async()=>{try{return URL.createObjectURL(await getFile('photos',name))}catch(e){phCache.delete(name);return ''}})();phCache.set(name,p);return p}
 async function hydrate(el){await Promise.all([...el.querySelectorAll('img[data-ph]')].map(async i=>{const u=await phURL(i.dataset.ph);if(u&&i.src!==u){await new Promise(r=>{i.onload=i.onerror=r;i.src=u})}}));fit()}
 async function savePhoto(blob){const b=new Uint8Array(4);crypto.getRandomValues(b);
   const name=new Date().toISOString().replace(/\D/g,'').slice(0,14)+'-'+[...b].map(x=>x.toString(16).padStart(2,'0')).join('')+'.jpg';
-  await putFile('photos',name,blob);return name}
+  const repo=phRepo();await putFile('photos',name,blob,repo);return repo===G.repo?name:repo+'::'+name}
+async function repoSizeMB(repo){try{const r=await ghj(`${GH}/repos/${repo}`);return{mb:(r.size||0)/1024,push:!r.permissions||r.permissions.push}}catch(e){return{mb:null,err:e.status||e.message}}}
 /* 팀 비밀번호로 토큰 암호화/복호화 */
 async function pwKey(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
@@ -689,6 +693,7 @@ function renderHome(){
   $('#home').innerHTML=`
   <div class="hello"><div><h2>건축시설팀 공사 · 하자 현황</h2><p>${kdate(t).replace(/ 0/g,' ')} (${W}) · ${bLabel(cb)} 검사 기간</p></div>
     <button class="dz" data-go="led" style="padding:12px 18px;grid-auto-flow:column;gap:10px;align-items:center;font:inherit"><span style="font-size:22px">🧾</span><span style="text-align:left;line-height:1.3"><b style="font-size:14px">예산 집행 입력</b><br><span class="hint">공사기간·준공일 → 하자관리 자동</span></span></button></div>
+  ${capWarn?`<div class="warn" style="margin-bottom:12px">사진 저장소 용량이 ${Math.round(capWarn)}MB입니다 (권장 1,024MB). [설정] → 저장 용량에서 새 사진 저장소를 연결해 주세요.</div>`:''}
   <div class="kpis">
     ${kpi(cnt('work'),'공사중',cnt('plan')?`착공 전·미정 ${cnt('plan')}건`:'진행 중인 공사','proj:work','#0e7090')}
     ${kpi(cnt('warr'),'하자관리 중',`보증금 합계 ${won(bondSum)||'0원'}`,'proj:warr','var(--ok)')}
@@ -1335,6 +1340,9 @@ $('#bSet').onclick=()=>{
     <div class="add"><input id="newIns" placeholder="담당자 이름 추가"><button id="addIns">추가</button></div><div class="hint" style="margin-top:6px">여기 있는 이름이 담당 칸 선택 목록에 나옵니다. 이름을 바꾸면 그 담당자의 공사도 함께 바뀝니다. ×로 빼도 이미 지정된 공사의 담당은 그대로 남습니다.</div></div>
   <div class="sec"><h2>프로그램 업데이트 <span class="hint">현재 버전 ${esc(APPVER)}</span></h2><p class="hint" style="margin:0 0 8px">새 버전 파일(index.html)을 받으면 여기에 한 번만 올리세요. 모든 사람이 <b>새로고침(F5)</b>만 하면 새 버전으로 바뀝니다. 비밀번호·자료는 그대로입니다.</p>
     <label class="btn pri" style="cursor:pointer">새 버전 파일 올리기<input type="file" id="upApp" accept=".html,.htm" hidden></label></div>
+  <div class="sec"><h2>저장 용량 <span class="hint">GitHub 무료 · 저장소당 1GB 권장</span></h2><div id="capBox" class="hint">용량 확인 중…</div>
+    <div class="g2" style="margin-top:10px;align-items:end"><div class="f" style="margin:0"><label>새 사진 저장소 (아이디/저장소이름) <span class="hint">비우면 자료 저장소에 저장</span></label><input id="s_phr" class="in" value="${esc(S.photoRepo||'')}" placeholder="예: junbeom993-prog/hajabosu-photos-2"></div><div><button class="btn" id="phrChk">연결 확인</button></div></div>
+    <p class="hint" style="margin:8px 0 0">저장소가 800MB를 넘으면 새 비공개 저장소를 만들고, 토큰 설정(Repository access)에 그 저장소를 추가한 뒤 여기에 넣으세요. 그 뒤로 올리는 사진만 새 저장소에 들어가고, 예전 사진은 그대로 보입니다. 자료·비밀번호·주소는 바뀌지 않습니다.</p></div>
   <div class="sec"><h2>자료 저장 위치</h2><p class="hint" style="margin:0">GitHub 비공개 저장소: <b>github.com/${esc(G.repo)}</b> (data.json · photos · docs · backups)<br>로그인 이름: ${esc(me||'')}<br>담당자에게는 이 페이지 주소와 팀 비밀번호를 알려 주세요: <b>${esc(pageURL())}</b></p></div>
   <div class="sec"><h2>검사분야 템플릿 <span class="hint">(새 공사·'템플릿 불러오기'에 사용)</span></h2><div id="cats">${S.catalog.map(t=>`<div class="cat"><div class="f"><label>공종</label><input class="ct" value="${esc(t.trade)}"></div>${t.groups.map(grpHTML).join('')}<button class="btn" data-addgrp>+ 분야 추가</button></div>`).join('')}</div><button class="btn" id="addTrade">+ 공종 추가</button></div>
   <div class="sec"><h2>검사 의견 자동 문구</h2><div class="f"><label>하자 없음 ({회차} 자리에 회차가 들어갑니다)</label><input id="s_ok" value="${esc(S.tplOk)}"></div><div class="f"><label>하자 있음</label><input id="s_bad" value="${esc(S.tplBad)}"></div>
@@ -1348,9 +1356,18 @@ $('#bSet').onclick=()=>{
     S.colors=Object.assign({},S.colors,colors);S.staff=rows.map(r=>r.querySelector('.iname').value.trim()).filter(Boolean);
     const cats=[...el.querySelectorAll('.cat')].map(c=>({trade:c.querySelector('.ct').value.trim(),groups:[...c.querySelectorAll('.cg')].map((g,i)=>({name:g.value.trim(),items:c.querySelectorAll('.ci')[i].value.split('\n').map(s=>s.trim()).filter(Boolean)})).filter(g=>g.name)})).filter(c=>c.trade);
     if(cats.length)S.catalog=cats;
+    {const r=$('#s_phr').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');if(r&&!/^[\w.-]+\/[\w.-]+$/.test(r)){toast('사진 저장소는 아이디/이름 형식으로 넣어 주세요');return false}S.photoRepo=r&&r!==G.repo?r:''}
     S.tplOk=$('#s_ok').value;S.tplBad=$('#s_bad').value;S.autoKind=$('#s_kind').checked;S.minRows=+$('#s_rows').value||13;
-    saveSettings();all();toast('설정을 저장했습니다')})};
+    saveSettings();all();toast('설정을 저장했습니다')});capFill()};
 
+async function capFill(){const box=$('#capBox');if(!box)return;const repos=[...new Set([G.repo,S.photoRepo].filter(Boolean))];
+  const rows=await Promise.all(repos.map(async r=>{const x=await repoSizeMB(r);const pct=x.mb==null?0:x.mb/1024*100;
+    return `<div style="margin-bottom:8px"><div class="inl" style="justify-content:space-between"><span><b>${esc(r)}</b>${r===G.repo?' (자료)':''}${r===(S.photoRepo||G.repo)?' · 사진 저장 중':''}</span><span>${x.mb==null?'확인 못 함 ('+esc(x.err)+')':x.mb.toFixed(1)+'MB / 1,024MB'}</span></div><div class="prog"><i style="width:${Math.min(100,pct)}%;${pct>80?'background:var(--red)':pct>60?'background:var(--warn)':''}"></i></div></div>`}));
+  if($('#capBox'))$('#capBox').innerHTML=rows.join('')+'<span class="hint">GitHub은 몇 시간 간격으로 용량을 갱신합니다.</span>'}
+document.addEventListener('click',async e=>{if(e.target.id!=='phrChk')return;const r=$('#s_phr').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');if(!r){toast('저장소 이름을 넣어 주세요');return}
+  const x=await repoSizeMB(r);toast(x.mb==null?(x.err===404?'저장소를 찾을 수 없습니다. 토큰의 Repository access에 이 저장소를 추가했는지 확인하세요':'연결 실패: '+x.err):x.push===false?'이 토큰으로는 쓰기 권한이 없습니다':'연결 확인 완료 ('+x.mb.toFixed(1)+'MB 사용 중). [저장]을 누르세요')});
+/* 용량 경고 (홈) */
+let capWarn=null;async function capCheck(){const x=await repoSizeMB(S.photoRepo||G.repo);capWarn=x.mb!=null&&x.mb>800?x.mb:null;if(capWarn&&tab==='home')renderHome()}
 const CONFIG=/*__CONFIG__*/{"repo":"","enc":null,"team":"건국대학교병원 건축시설팀"}/*__END__*/;
 const TEAMDIR=CONFIG.team,LSK='hajabosu.gh',FIXK='konkuk-bldg-hajabosu-2026',SSK='hajabosu.unlock';let curPw=null;
 const withCfg=(html,c)=>html.replace(/\/\*__CONFIG__\*\/[\s\S]*?\/\*__END__\*\//,'/*__CONFIG__*/'+JSON.stringify(c)+'/*__END__*/');
@@ -1438,6 +1455,7 @@ async function uploadApp(f){const t=await f.text(),v=verOf(t);
   catch(e){toast('올리기 실패: '+e.message)}}
 document.addEventListener('change',e=>{if(e.target.id==='upApp'){const f=e.target.files[0];e.target.value='';if(f)uploadApp(f)}});
 function ready(){if(!S.monthly){S.monthly=1;S.period=1;saveSettings()}
+  setTimeout(()=>capCheck(),3000);
   $('#gate').hidden=true;online=true;curB=bIdx(today());if(!S.defInspector&&me){}selC=([...C].sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]||{}).id||null;goTab('home');setSync()}
 function logout(){const o=ls.get();delete o.pw;ls.set(o);location.reload()}
 (async()=>{stOpts();setSync();
