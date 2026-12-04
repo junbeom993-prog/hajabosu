@@ -313,7 +313,14 @@ body.ro .chip input{pointer-events:none}
 .hwb.on{background:var(--ok2);color:var(--ok);cursor:pointer}.hwb.end{background:#f2f4f7;color:var(--sub);cursor:pointer}
 .hwb.wait{background:none;color:var(--mute);font-weight:500}.hwb.off{background:#f2f4f7;color:var(--mute);cursor:pointer;text-decoration:line-through}
 .ltbl.sum td{padding:9px 8px;text-align:right}.ltbl.sum td.nm{text-align:left;font-weight:600}.ltbl.sum td.z{color:#d0d5dd}
-.ltbl.sum tr.click{cursor:pointer}.ltbl.sum tr.tot td{font-weight:800;background:#f9fafb;border-top:2px solid var(--line)}
+.ltbl.sum tr.click{cursor:pointer}
+.ltbl.sum td.click{cursor:pointer;vertical-align:middle}.ltbl.sum td.click:hover{color:var(--acc)}
+.ltbl.sum td.k{font-size:11px;color:var(--sub);text-align:center;padding:4px}
+.ltbl.sum tr.plr td{border-bottom:1px dashed var(--line2);background:#fbfcfe}
+.ltbl.sum input.bin{width:100%;min-width:6.5em;text-align:right;border:1px solid transparent;background:transparent;border-radius:5px;padding:4px 5px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.ltbl.sum input.bin:hover{border-color:var(--line)}.ltbl.sum input.bin:focus{background:#fff;border-color:var(--acc);outline:2px solid #d4e6f8}
+.ltbl.sum input.bin[data-bud]{min-width:9.5em}
+.kpi input.bin.big{font-size:20px;font-weight:800;width:100%;border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin:4px 0 2px;text-align:right}.ltbl.sum tr.tot td{font-weight:800;background:#f9fafb;border-top:2px solid var(--line)}
 body.ro #bLedAdd,body.ro #ledAdd,body.ro .ltbl .x,body.ro label:has(#ledImp){display:none!important}
 body.ro .ltbl input{pointer-events:none}
 @media(max-width:760px){.ledv{grid-template-columns:1fr;height:auto}.ledv .list{max-height:34vh}.ledmain{padding:12px}.tblwrap{max-height:none}}
@@ -429,7 +436,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1121';
+const APPVER='2026.12.04-1129';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -714,7 +721,7 @@ function renderHome(){
   const W='일월화수목금토'[new Date().getDay()];
   $('#home').innerHTML=`
   <div class="hello"><div><h2>건축시설팀 공사 · 하자 현황</h2><p>${kdate(t).replace(/ 0/g,' ')} (${W}) · ${bLabel(cb)} 검사 기간</p></div>
-    <button class="dz" data-go="led" style="padding:12px 18px;grid-auto-flow:column;gap:10px;align-items:center;font:inherit"><span style="font-size:22px">🧾</span><span style="text-align:left;line-height:1.3"><b style="font-size:14px">예산 집행 입력</b><br><span class="hint">공사기간·준공일 → 하자관리 자동</span></span></button></div>
+</div>
   ${capWarn?`<div class="warn" style="margin-bottom:12px">사진 저장소 용량이 ${Math.round(capWarn)}MB입니다 (권장 1,024MB). [설정] → 저장 용량에서 새 사진 저장소를 연결해 주세요.</div>`:''}
   <div class="kpis">
     ${kpi(cnt('work'),'공사중',cnt('plan')?`착공 전·미정 ${cnt('plan')}건`:'진행 중인 공사','proj:work','#0e7090')}
@@ -811,7 +818,7 @@ function renderList(){
   const names=insNames(),cur=$('#fIns').value;
   $('#fIns').innerHTML='<option value="">담당자 전체</option>'+names.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
   const L=filtered(),pk=picked[tab]||new Set();
-  $('#bNew').hidden=false;$('#bNew').textContent=tab==='cert'?'+ 새 완료확인서 작성':tab==='book'?'📂 하자관리부 엑셀 불러오기':'+ 새 공사 등록';
+  $('#bNew').hidden=tab==='book';$('#bNew').textContent=tab==='cert'?'+ 새 완료확인서 작성':'+ 새 공사 등록';
   {const y=$('#fYr'),v=y.value;y.hidden=tab!=='book';if(tab==='book'){const ys=[...new Set(P.filter(p=>p.completed).map(p=>fyOf(p.completed)))].sort((a,b)=>b-a);y.innerHTML='<option value="">전체 연도</option>'+ys.map(x=>`<option value="${x}" ${String(x)===v?'selected':''}>${x} 회계연도 준공 (${x}.3~${x+1}.2)</option>`).join('')}}
   const cb=x=>`<input type="checkbox" class="chk" data-pick="${esc(x.id)}" ${pk.has(x.id)?'checked':''} title="일괄 출력 선택">`;
   const dotc=n=>`<span class="dot" style="background:${colorOf(n)}"></span>`;
@@ -1117,7 +1124,8 @@ async function xls(list){
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 async function backupFile(){try{const d=await readAll();dl(new Blob([JSON.stringify(d,null,1)],{type:'application/json'}),`하자관리_백업_${today()}.json`)}catch(e){toast('자료를 읽을 수 없습니다')}}
 $('#bBackup').onclick=()=>openModal(`<h2>백업 · 복구</h2><div class="sec"><h2>지운 항목 되살리기</h2><p class="hint" style="margin:0 0 8px">실수로 지운 공사·집행 내역·완료확인서를 GitHub에 남아 있는 예전 기록에서 찾아 되살립니다.</p><button class="btn pri" data-m="rv">지운 항목 찾기</button></div>
-  <div class="sec"><h2>백업 파일 받기</h2><p class="hint" style="margin:0 0 8px">지금 자료 전체를 이 PC에 파일로 받아 둡니다.</p><button class="btn" data-m="bk">백업 파일 받기</button></div><div style="text-align:right"><button class="btn" data-m="x">닫기</button></div>`,m=>{if(m==='bk')backupFile();if(m==='rv')setTimeout(restoreDlg,0)});
+  <div class="sec"><h2>예전 하자관리부 엑셀 넣기</h2><p class="hint" style="margin:0 0 8px">예전에 엑셀로 쓰던 하자관리부(시트마다 공사 1건)를 넣으면 하자관리에 들어가고, 예산 집행에도 그 공사의 <b>회계연도</b> 기준으로 들어갑니다. 같은 파일을 다시 넣어도 중복되지 않습니다.</p><button class="btn" data-m="hb">하자관리부 엑셀 고르기</button></div>
+  <div class="sec"><h2>백업 파일 받기</h2><p class="hint" style="margin:0 0 8px">지금 자료 전체를 이 PC에 파일로 받아 둡니다.</p><button class="btn" data-m="bk">백업 파일 받기</button></div><div style="text-align:right"><button class="btn" data-m="x">닫기</button></div>`,m=>{if(m==='bk')backupFile();if(m==='rv')setTimeout(restoreDlg,0);if(m==='hb')$('#hbImp').click()});
 async function restoreDlg(){
   openModal(`<h2>지운 항목 되살리기</h2><p class="hint">최근 저장 기록을 거슬러 올라가며 <b>지금은 없는</b> 공사·집행 내역·완료확인서를 찾습니다.</p><div id="rvList" class="sec"><div class="hint" id="rvMsg">기록 불러오는 중…</div></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center"><button class="btn" id="rvMore" hidden>더 예전 기록 찾기</button><button class="btn" data-m="x">닫기</button><button class="btn pri" data-m="ok">선택한 항목 되살리기</button></div>`,m=>{
@@ -1173,27 +1181,42 @@ function hwCell(p){const s=hwState(p),we=warr(p).we;
   return `<button class="hwb ${s}" data-hwgo="${esc(p.id)}" title="하자 상세 보기">${s==='end'?'하자만료':'하자관리'} ~${esc(dot(iso(we)).slice(2))}</button><button class="x" data-hw="${esc(p.id)}" title="하자관리 대상에서 제외">⊘</button>`}
 function renderLedger(){
   const A=acctList();
-  const tot=A.reduce((s,a)=>s+budgetOf(a),0),used=A.reduce((s,a)=>s+acctSum(a.id),0);
+  const tot=totalBudget()||A.reduce((s,a)=>s+budgetOf(a),0),used=A.reduce((s,a)=>s+acctSum(a.id),0);
   $('#ledList').innerHTML=`<div class="fysel"><select id="ledFY" class="in">${fyYears().map(y=>`<option value="${y}" ${y===FY()?'selected':''}>${y} 회계연도 (${y}.3~${y+1}.2)</option>`).join('')}<option value="${curFY()+1}">${curFY()+1} 회계연도 새로 시작</option></select></div><div class="item acc ${ledAcct==='sum'?'on':''}" data-acct="sum"><div class="nm">전체 요약</div><div class="mt"><span>편성 ${won(tot)}</span></div><div class="prog"><i style="width:${tot?Math.min(100,used/tot*100):0}%"></i></div></div>`+
     `<div class="item acc nd ${ledAcct==='nodate'?'on':''}" data-acct="nodate"><div class="nm inl" style="justify-content:space-between"><span>📅 일정 미입력 · 담당자별</span><span class="hint" style="font-weight:600;color:var(--warn)">${noDate().length}건</span></div><div class="mt"><span>공사기간·준공일을 넣으면 하자관리로</span></div></div>`+
     A.map(a=>{const u=acctSum(a.id),b=budgetOf(a),n=recsOf(a.id).length,pct=b?u/b*100:0;
       return `<div class="item acc ${ledAcct===a.id?'on':''}" data-acct="${esc(a.id)}"><div class="nm inl" style="justify-content:space-between"><span>${esc(a.name)}</span><span class="hint" style="font-weight:600">${n}건</span></div>
       <div class="mt"><span>집행 ${won(u)||'0원'}</span>${b?`<span style="color:${pct>100?'var(--red)':'inherit'}">${pct.toFixed(1)}%</span>`:''}</div><div class="prog"><i style="width:${Math.min(100,pct)}%;${pct>100?'background:var(--red)':''}"></i></div></div>`}).join('');
   ledAcct==='sum'?renderLedSum():ledAcct==='nodate'?renderLedNodate():renderLedAcct()}
+/* 편성: 전체(통) 금액 · 계정별 금액 · 계정별 월 편성 — 모두 직접 입력. 집행은 집행 내역에서 자동 */
+const totalBudget=(fy=FY())=>{const b=S.budgets&&S.budgets[fy];return b&&b._total!=null?(+b._total||0):0};
+const mplanOf=(id,m,fy=FY())=>{const x=S.mplan&&S.mplan[fy]&&S.mplan[fy][id];return x&&x[m]?+x[m]:0};
+const setMplan=(id,m,v,fy=FY())=>{S.mplan=S.mplan||{};const f=S.mplan[fy]=S.mplan[fy]||{};const a=f[id]=f[id]||{};if(v)a[m]=v;else delete a[m]};
+const monUsed=(id,m)=>recsOf(id).filter(p=>{const d=pd(p.regDate);return d&&d.getMonth()+1===m}).reduce((s,p)=>s+(+p.contract||0),0);
+const nf=v=>v?Number(v).toLocaleString():'';
+function sumTotals(){const A=acctList(),sumB=A.reduce((s,a)=>s+budgetOf(a),0),tot=totalBudget()||sumB,tU=A.reduce((s,a)=>s+acctSum(a.id),0);return{A,sumB,tot,tU}}
 function renderLedSum(){
-  const A=acctList(),mon=(id,m)=>recsOf(id).filter(p=>{const d=pd(p.regDate);return d&&d.getMonth()+1===m}).reduce((s,p)=>s+(+p.contract||0),0);
+  const {A,sumB,tot,tU}=sumTotals();
   const hw=P.filter(p=>p.acct&&!p.noHw&&p.completed).length,wait=P.filter(p=>p.acct&&!p.noHw&&!p.completed).length;
-  const tB=A.reduce((s,a)=>s+budgetOf(a),0),tU=A.reduce((s,a)=>s+acctSum(a.id),0);
-  $('#ledMain').innerHTML=`<div class="ledhead"><div><h2>${esc(fyLabel())} 공사 예산 집행 현황</h2><p class="hint">계정을 누르면 집행 내역을 입력할 수 있습니다. 월별 금액은 각 집행 건의 날짜 기준입니다.</p></div>
+  const NI=(attrs,v)=>`<input class="bin" inputmode="numeric" ${attrs} value="${nf(v)}" placeholder="-">`;
+  $('#ledMain').innerHTML=`<div class="ledhead"><div><h2>${esc(fyLabel())} 공사 예산 집행 현황</h2><p class="hint"><b>편성</b> 줄은 직접 입력합니다(계정 편성금액·월별 편성). <b>집행</b> 줄은 각 계정의 집행 내역에서 자동으로 합산됩니다. 계정 이름을 누르면 집행 내역으로 갑니다.</p></div>
     <div class="inl" style="flex-wrap:wrap"><label class="btn" style="cursor:pointer">엑셀에서 불러오기<input type="file" id="ledImp" accept=".xlsx" multiple hidden></label><button class="btn pri" id="ledExp">엑셀로 내보내기</button></div></div>
   <div class="kpis" style="margin-bottom:14px">
-    <div class="kpi"><div class="l">편성 합계</div><div class="v" style="font-size:22px">${won(tB)||'0원'}</div></div>
-    <div class="kpi"><div class="l">집행 합계</div><div class="v" style="font-size:22px">${won(tU)||'0원'}</div><div class="s">${tB?(tU/tB*100).toFixed(1)+'% 집행':''}</div></div>
+    <div class="kpi"><div class="l">전체 편성금액 <span class="hint">(통으로 입력)</span></div><input id="ledTotal" class="bin big" inputmode="numeric" value="${nf(totalBudget())}" placeholder="${sumB?nf(sumB)+' (계정 합계)':'금액 입력'}"><div class="s" id="ledSumB">${sumB?'계정별 합계 '+won(sumB):'계정별로 나눠 넣지 않아도 됩니다'}</div></div>
+    <div class="kpi"><div class="l">집행 합계</div><div class="v" style="font-size:22px" id="ledTU">${won(tU)||'0원'}</div><div class="s" id="ledTP">${tot?(tU/tot*100).toFixed(1)+'% 집행 · 잔여 '+won(tot-tU):''}</div></div>
     <div class="kpi" data-ledgo="hw"><div class="l"><span class="dot" style="background:var(--ok)"></span>하자관리 연동</div><div class="v">${hw}<span style="font-size:15px;color:var(--sub)">건</span></div><div class="s">준공일이 들어간 집행 건</div></div>
     <div class="kpi" data-acct="nodate" style="cursor:pointer"><div class="l"><span class="dot" style="background:var(--warn)"></span>준공일 미입력</div><div class="v">${wait}<span style="font-size:15px;color:var(--sub)">건</span></div><div class="s">입력하면 하자관리에 자동 등록</div></div></div>
-  <div class="tblwrap"><table class="ltbl sum"><thead><tr><th>계정</th><th>편성금액</th><th>집행누계</th><th>집행율</th>${MONTHS.map(m=>`<th>${m}월</th>`).join('')}<th>잔여예산</th></tr></thead><tbody>
-  ${A.map(a=>{const u=acctSum(a.id),b=budgetOf(a);return `<tr class="click" data-acct="${esc(a.id)}"><td class="nm">${esc(a.name)}</td><td>${b?b.toLocaleString():''}</td><td>${u.toLocaleString()}</td><td>${b?(u/b*100).toFixed(1)+'%':''}</td>${MONTHS.map(m=>{const v=mon(a.id,m);return `<td class="${v?'':'z'}">${v?v.toLocaleString():'-'}</td>`}).join('')}<td style="color:${b&&b-u<0?'var(--red)':'inherit'}">${b?(b-u).toLocaleString():''}</td></tr>`}).join('')}
-  <tr class="tot"><td>합계</td><td>${tB.toLocaleString()}</td><td>${tU.toLocaleString()}</td><td>${tB?(tU/tB*100).toFixed(1)+'%':''}</td>${MONTHS.map(m=>{const v=A.reduce((s,a)=>s+mon(a.id,m),0);return `<td>${v?v.toLocaleString():'-'}</td>`}).join('')}<td>${(tB-tU).toLocaleString()}</td></tr></tbody></table></div>`}
+  <div class="tblwrap"><table class="ltbl sum"><thead><tr><th>계정</th><th></th><th>편성금액</th><th>집행누계</th><th>집행율</th>${MONTHS.map(m=>`<th>${m}월</th>`).join('')}<th>잔여예산</th></tr></thead><tbody>
+  ${A.map(a=>{const u=acctSum(a.id),b=budgetOf(a),id=esc(a.id);return `<tr class="plr"><td class="nm click" data-acct="${id}" rowspan="2">${esc(a.name)} <span class="hint">›</span></td><td class="k">편성</td><td>${NI(`data-bud="${id}"`,b)}</td><td></td><td></td>${MONTHS.map(m=>`<td>${NI(`data-mp="${id}:${m}"`,mplanOf(a.id,m))}</td>`).join('')}<td data-rem="${id}" style="color:${b&&b-u<0?'var(--red)':'inherit'}">${b?(b-u).toLocaleString():''}</td></tr>
+    <tr class="ex"><td class="k">집행</td><td></td><td>${u.toLocaleString()}</td><td data-pct="${id}">${b?(u/b*100).toFixed(1)+'%':''}</td>${MONTHS.map(m=>{const v=monUsed(a.id,m);return `<td class="${v?'':'z'}">${v?v.toLocaleString():'-'}</td>`}).join('')}<td></td></tr>`}).join('')}
+  <tr class="tot plr"><td rowspan="2">합계</td><td class="k">편성</td><td id="tB">${nf(tot)}</td><td></td><td></td>${MONTHS.map(m=>`<td data-tm="${m}">${nf(A.reduce((s,a)=>s+mplanOf(a.id,m),0))||'-'}</td>`).join('')}<td id="tR">${tot?(tot-tU).toLocaleString():''}</td></tr>
+  <tr class="tot"><td class="k">집행</td><td></td><td>${tU.toLocaleString()}</td><td id="tP">${tot?(tU/tot*100).toFixed(1)+'%':''}</td>${MONTHS.map(m=>{const v=A.reduce((s,a)=>s+monUsed(a.id,m),0);return `<td>${v?v.toLocaleString():'-'}</td>`}).join('')}<td></td></tr></tbody></table></div>`}
+function sumRecalc(){const {A,sumB,tot,tU}=sumTotals();
+  A.forEach(a=>{const b=budgetOf(a),u=acctSum(a.id),r=document.querySelector(`[data-rem="${a.id}"]`),pc=document.querySelector(`[data-pct="${a.id}"]`);if(r){r.textContent=b?(b-u).toLocaleString():'';r.style.color=b&&b-u<0?'var(--red)':''}if(pc)pc.textContent=b?(u/b*100).toFixed(1)+'%':''});
+  MONTHS.forEach(m=>{const c=document.querySelector(`[data-tm="${m}"]`);if(c)c.textContent=nf(A.reduce((s,a)=>s+mplanOf(a.id,m),0))||'-'});
+  const set=(id,t)=>{const e=$('#'+id);if(e)e.textContent=t};set('tB',nf(tot));set('tR',tot?(tot-tU).toLocaleString():'');set('tP',tot?(tU/tot*100).toFixed(1)+'%':'');
+  set('ledSumB',sumB?'계정별 합계 '+won(sumB):'계정별로 나눠 넣지 않아도 됩니다');set('ledTP',tot?(tU/tot*100).toFixed(1)+'% 집행 · 잔여 '+won(tot-tU):'');
+  const ti=$('#ledTotal');if(ti)ti.placeholder=sumB?nf(sumB)+' (계정 합계)':'금액 입력'}
 function renderLedAcct(){
   const a=acctOf(ledAcct);if(!a){ledAcct='sum';return renderLedSum()}
   const R=recsOf(a.id),u=acctSum(a.id),b=budgetOf(a),q=ledQ.trim();
@@ -1309,6 +1332,11 @@ $('#ledView').addEventListener('click',e=>{const t=e.target;
   if(t.dataset.mine){const p=P.find(x=>x.id===t.dataset.mine);if(!p||!me)return;p.inspector=me;saveP(p);const el=document.querySelector(`[data-lid="${p.id}"][data-lf="inspector"]`);if(el)el.value=me;t.remove();toast(`${me} 담당으로 지정했습니다`);return}});
 $('#ledView').addEventListener('input',e=>{const t=e.target;
   if(t.id==='ledQ'){ledQ=t.value;clearTimeout(ledFilter.t);ledFilter.t=setTimeout(ledFilter,120);return}
+  if(t.classList.contains('bin')){const v=num(t.value),pos=t.value.length-t.selectionStart;t.value=nf(v);try{const q=Math.max(0,t.value.length-pos);t.setSelectionRange(q,q)}catch(e){}
+    if(t.id==='ledTotal'){S.budgets=S.budgets||{};const f=S.budgets[FY()]=S.budgets[FY()]||{};if(v)f._total=v;else delete f._total}
+    else if(t.dataset.bud){setBudget(acctOf(t.dataset.bud),v)}
+    else if(t.dataset.mp){const [id,m]=t.dataset.mp.split(':');setMplan(id,+m,v)}
+    saveSettings();clearTimeout(sumRecalc.t);sumRecalc.t=setTimeout(sumRecalc,150);return}
   if(t.id==='ledBudget'){const a=acctOf(ledAcct);setBudget(a,num(t.value));saveSettings();ledRecalc();return}
   const id=t.dataset.lid;if(!id)return;const p=P.find(x=>x.id===id);if(!p)return;const f=t.dataset.lf;
   if(f==='contract'){p.contract=num(t.value);recompute(p);saveP(p);clearTimeout(ledRecalc.t);ledRecalc.t=setTimeout(ledRecalc,200);return}
@@ -1406,8 +1434,9 @@ async function hbImport(file){
   toast('하자관리부 읽는 중…');const wb=new ExcelJS.Workbook();try{await wb.xlsx.load(await file.arrayBuffer())}catch(e){toast('엑셀 파일을 읽을 수 없습니다');return}
   const T=v=>{v=xv(v);return v instanceof Date?dot(xdate(v)):String(v??'').replace(/\s+/g,' ').trim()};
   const own=(ws,r,c)=>{const cell=ws.getCell(r,c);if(cell.isMerged&&cell.master&&cell.master.address!==cell.address)return '';return T(cell.value)};
-  const res={upd:0,add:0,link:[],newLed:[],fix:[],sheets:0},touched=new Set();
+  const res={upd:0,add:0,link:[],newLed:[],fix:[],sheets:0,cert:0,certPh:0},touched=new Set(),certSheets=[];
   wb.eachSheet(ws=>{
+    if(T(ws.getCell('A1').value).replace(/\s/g,'').indexOf('하자보수완료확인서')>=0){certSheets.push(ws);return}
     if(T(ws.getCell('A1').value).replace(/\s/g,'').indexOf('하자보수관리부')<0)return;
     const name=T(ws.getCell('B2').value);if(!name)return;res.sheets++;
     const contract=num(T(ws.getCell('B3').value)),bv=xv(ws.getCell('G3').value),bond=typeof bv==='number'?Math.round(bv):num(T(bv));
@@ -1451,11 +1480,28 @@ async function hbImport(file){
         p.acct=aid;p.regDate=completed||today();p.fy=fyOf(p.regDate)??curFY();p.kind='공사';p.seq=P.filter(x=>x.acct===aid).reduce((m,x)=>Math.max(m,x.seq||0),0)+1;
         res.newLed.push(`${name} → ${recFY(p)} 회계연도 ${(acctOf(aid)||{}).name}`)}}
     recompute(p);touched.add(p)});
-  if(!res.sheets){toast('하자관리부 양식 시트를 찾지 못했습니다');return}
+  // 하자보수 완료 확인서 시트 (사진 포함)
+  for(const ws of certSheets){
+    const name=T(ws.getCell('B2').value),completed=xdate(ws.getCell('B4').value),nn=normName(name);
+    const p=P.find(x=>normName(x.name)===nn&&(!completed||x.completed===completed))||P.find(x=>normName(x.name)===nn);
+    const rows=[];let opR=0;for(let r=7;r<=Math.min(ws.rowCount,60);r++){const A=own(ws,r,1);if(A.replace(/\s/g,'')==='검사의견'){opR=r;break}
+      const part=own(ws,r,2),detail=own(ws,r,3),action=own(ws,r,5);if(part||detail||action)rows.push({r,part,detail,action,photos:[]})}
+    if(!rows.length&&!opR)continue;
+    const opinion=opR?T(ws.getCell(opR,2).value):'',ds=[...opinion.matchAll(/(\d{4})\D{1,3}(\d{1,2})\D{1,3}(\d{1,2})/g)].map(m=>iso(new Date(+m[1],+m[2]-1,+m[3])));
+    let date='',inspector='';for(let k=(opR||7)+1;k<=(opR||7)+4;k++){const t=T(ws.getCell(k,1).value),m=t.match(/검사일\s*:\s*(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);if(m){date=iso(new Date(+m[1],+m[2]-1,+m[3]));const a=t.match(/검사자\s*:\s*([가-힣 ]+?)\s*\(/);if(a)inspector=a[1].replace(/\s/g,'')}}
+    let c=C.find(x=>p&&x.projectId===p.id&&(x.date||'')===date);
+    if(!c){c={id:uid('c'),projectId:p?p.id:null,date,inspector:inspector||(p&&p.inspector)||me||'',occurDate:ds[0]||'',fixDate:ds[1]||ds[0]||'',rows:rows.map(({part,detail,action})=>({part,detail,action,photos:[]})),opinion};if(p)c.snap=snap(p);C.push(c);res.cert++}
+    // 사진: 놓인 줄의 하자부위 칸에 넣음 (이미 사진이 있는 칸은 건너뜀)
+    for(const im of (ws.getImages?ws.getImages():[])){try{const r0=Math.floor(im.range.tl.nativeRow!=null?im.range.tl.nativeRow:im.range.tl.row)+1;
+      let i=rows.findIndex(x=>x.r===r0);if(i<0)i=rows.reduce((b,x,k)=>x.r<=r0?k:b,0);const row=c.rows[i]||c.rows[0];if(!row||(row.photos||[]).length&&!row._new)continue;
+      const media=wb.getImage(+im.imageId);if(!media||!media.buffer)continue;const ext=(media.extension||'png').toLowerCase();
+      const blob=await shrink(new File([media.buffer],'x.'+ext,{type:'image/'+(ext==='jpg'?'jpeg':ext)}));row.photos=row.photos||[];row.photos.push(await savePhoto(blob));row._new=1;res.certPh++}catch(e){console.error(e)}}
+    c.rows.forEach(r=>delete r._new);commitC(c)}
+  if(!res.sheets&&!certSheets.length){toast('하자관리부 양식 시트를 찾지 못했습니다');return}
   touched.forEach(p=>saveP(p));all();
   const li=a=>a.map(x=>`<li>${esc(x)}</li>`).join('');
   openModal(`<h2>하자관리부 불러오기 완료</h2><p>${esc(file.name)} · 시트 ${res.sheets}개</p><div class="sec" style="margin-top:10px;line-height:1.9">
-    기존 공사 갱신 <b>${res.upd}</b>건 · 새로 추가 <b>${res.add}</b>건<br>
+    기존 공사 갱신 <b>${res.upd}</b>건 · 새로 추가 <b>${res.add}</b>건<br>${certSheets.length?`완료확인서 ${certSheets.length}장 (새로 ${res.cert}건 · 사진 ${res.certPh}장 추가)<br>`:''}
     예산 집행 내역과 연결 <b>${res.link.length}</b>건${res.link.length?`<ul class="hint" style="margin:2px 0 6px">${li(res.link)}</ul>`:'<br>'}
     예산 집행에 새로 넣음 <b>${res.newLed.length}</b>건${res.newLed.length?`<ul class="hint" style="margin:2px 0 6px">${li(res.newLed)}</ul><span class="hint">예산 집행 엑셀에 없던 공사입니다. 계정이 다르면 해당 줄을 지우고 [집행 추가]로 다시 넣어 주세요.</span>`:''}
     ${res.fix.length?`<div class="warn" style="margin-top:8px"><b>확인 필요</b><ul style="margin:4px 0 0">${li(res.fix)}</ul></div>`:''}</div>
