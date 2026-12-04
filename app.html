@@ -417,7 +417,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1043';
+const APPVER='2026.12.04-1049';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -1131,7 +1131,7 @@ function renderLedAcct(){
   const a=acctOf(ledAcct);if(!a){ledAcct='sum';return renderLedSum()}
   const R=recsOf(a.id),u=acctSum(a.id),b=+a.budget||0,q=ledQ.trim();
   const names=insNames();let cum=0;
-  const rows=R.map((p,i)=>{cum+=+p.contract||0;if(q&&!((p.name||'')+(p.contractor||'')+(p.note||'')).includes(q))return '';const id=esc(p.id),I=(f,v,x='')=>`<input data-lid="${id}" data-lf="${f}" value="${esc(v??'')}" ${x}>`;
+  const rows=R.map((p,i)=>{cum+=+p.contract||0;const id=esc(p.id),I=(f,v,x='')=>`<input data-lid="${id}" data-lf="${f}" value="${esc(v??'')}" ${x}>`;
     return `<tr data-row="${id}" class="${p.noHw?'nohw':''}"><td class="no">${i+1}</td>
       <td>${I('regDate',p.regDate,'type="date"')}</td><td>${I('kind',p.kind,'list="kindSug" style="width:5.5em"')}</td>
       <td class="w">${I('name',p.name,'placeholder="공사 내용"')}</td>
@@ -1153,10 +1153,10 @@ function renderLedAcct(){
   <datalist id="gongSug">${['건축','전기','기계','소방','통신','환경','승강기'].map(x=>`<option value="${x}">`).join('')}</datalist>
   <datalist id="insSug">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <div class="tblwrap"><table class="ltbl"><thead><tr><th>NO</th><th>날짜</th><th>구분</th><th>내용</th><th>공사기간</th><th>준공일</th><th>집행금액</th><th>집행누계</th><th>잔여예산</th>${a.gong?'<th>공종</th>':''}<th>업체</th><th>담당</th><th>하자 비율·기간</th><th>하자관리</th><th>비고</th><th></th></tr></thead>
-  <tbody>${rows||`<tr><td colspan="16" class="empty">아직 집행 내역이 없습니다. [＋ 집행 추가]를 누르세요.</td></tr>`}</tbody></table></div>`}
+  <tbody>${rows||`<tr><td colspan="16" class="empty">아직 집행 내역이 없습니다. [＋ 집행 추가]를 누르세요.</td></tr>`}</tbody></table></div>`;ledFilter()}
 function renderLedNodate(){
   const names=insNames(),q=ledQ.trim(),all=noDate();
-  const L=all.filter(p=>(!q||((p.name||'')+(p.contractor||'')+(p.note||'')).includes(q))&&(!ledIns||(ledIns==='-'?!p.inspector:p.inspector===ledIns)))
+  const L=all.filter(p=>((!ledIns)||(ledIns==='-'?!p.inspector:p.inspector===ledIns)))
     .sort((a,b)=>(a.inspector||'힣힣').localeCompare(b.inspector||'힣힣')||(acctList().findIndex(x=>x.id===a.acct)-acctList().findIndex(x=>x.id===b.acct))||(a.regDate||'').localeCompare(b.regDate||''));
   const cntOf=n=>all.filter(p=>(p.inspector||'')===n).length;
   let last=null,i=0;
@@ -1178,7 +1178,7 @@ function renderLedNodate(){
     <input id="ledQ" class="in" placeholder="내용·업체 검색" value="${esc(ledQ)}" style="max-width:200px"></div>
   <datalist id="insSug">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <div class="tblwrap"><table class="ltbl"><thead><tr><th>NO</th><th>담당</th><th>계정</th><th>날짜</th><th>내용</th><th>공사기간</th><th>준공일</th><th>집행금액</th><th>업체</th><th>하자 비율·기간</th><th>하자관리</th><th>비고</th><th></th></tr></thead>
-  <tbody>${rows||`<tr><td colspan="13" class="empty">일정을 넣지 않은 공사가 없습니다 👍</td></tr>`}</tbody></table></div>`}
+  <tbody>${rows||`<tr><td colspan="13" class="empty">일정을 넣지 않은 공사가 없습니다 👍</td></tr>`}</tbody></table></div>`;ledFilter()}
 /* 집행 추가 입력창 — [저장]을 눌러야 저장 */
 function ledAddForm(acct){
   const A=acctList(),L=staffNames(),mine=me&&L.includes(me)?me:'';
@@ -1213,6 +1213,12 @@ function ledAddForm(acct){
   $('#la_nohw').onchange=e=>{$('#la_wF').style.opacity=e.target.checked?.4:1};
   const gf=()=>{const a=acctOf($('#la_acct').value);$('#la_gongF').style.visibility=a&&a.gong?'visible':'hidden'};$('#la_acct').onchange=gf;gf();
   setTimeout(()=>(acct?$('#la_name'):$('#la_acct')).focus(),0)}
+/* 검색: 표를 다시 그리지 않고 줄만 숨김 (한글 입력이 끊기지 않게) */
+function ledFilter(){const q=ledQ.trim().replace(/\s+/g,'').toLowerCase(),tb=document.querySelector('#ledMain .ltbl tbody');if(!tb)return;let shown=0,grp=null,gn=0;
+  const endGrp=()=>{if(grp)grp.style.display=gn?'':'none'};
+  [...tb.rows].forEach(tr=>{if(tr.classList.contains('grp')){endGrp();grp=tr;gn=0;return}const id=tr.dataset.row;if(!id)return;const p=P.find(x=>x.id===id);
+    const ok=!q||!p||((p.name||'')+(p.contractor||'')+(p.note||'')+(p.inspector||'')).replace(/\s+/g,'').toLowerCase().includes(q);tr.style.display=ok?'':'none';if(ok){shown++;gn++}});endGrp();
+  let nr=tb.querySelector('tr.noq');if(q&&!shown){if(!nr)tb.insertAdjacentHTML('beforeend','<tr class="noq"><td colspan="20" class="empty">검색 결과가 없습니다</td></tr>')}else if(nr)nr.remove()}
 function ledRecalc(){const a=acctOf(ledAcct);if(!a)return;const b=+a.budget||0;let cum=0;
   recsOf(a.id).forEach(p=>{cum+=+p.contract||0;const c=document.querySelector(`[data-cum="${p.id}"]`),r=document.querySelector(`[data-rem="${p.id}"]`);if(c)c.textContent=cum.toLocaleString();if(r){r.textContent=b?(b-cum).toLocaleString():'';r.style.color=b&&b-cum<0?'var(--red)':''}});
   $('#ledUsed').textContent=won(cum)||'0원';$('#ledRem').textContent=b?won(b-cum)||'0원':'-';$('#ledRem').style.color=b-cum<0?'var(--red)':'';
@@ -1235,10 +1241,10 @@ $('#ledView').addEventListener('click',e=>{const t=e.target;
   if(t.dataset.onlyme){ledIns=me;renderLedNodate();return}
   if(t.dataset.mine){const p=P.find(x=>x.id===t.dataset.mine);if(!p||!me)return;p.inspector=me;saveP(p);const el=document.querySelector(`[data-lid="${p.id}"][data-lf="inspector"]`);if(el)el.value=me;t.remove();toast(`${me} 담당으로 지정했습니다`);return}});
 $('#ledView').addEventListener('input',e=>{const t=e.target;
-  if(t.id==='ledQ'){ledQ=t.value;const pos=t.selectionStart;(ledAcct==='nodate'?renderLedNodate:renderLedAcct)();const q=$('#ledQ');q.focus();q.setSelectionRange(pos,pos);return}
+  if(t.id==='ledQ'){ledQ=t.value;clearTimeout(ledFilter.t);ledFilter.t=setTimeout(ledFilter,120);return}
   if(t.id==='ledBudget'){const a=acctOf(ledAcct);a.budget=num(t.value);saveSettings();ledRecalc();return}
   const id=t.dataset.lid;if(!id)return;const p=P.find(x=>x.id===id);if(!p)return;const f=t.dataset.lf;
-  if(f==='contract'){p.contract=num(t.value);recompute(p);saveP(p);ledRecalc();return}
+  if(f==='contract'){p.contract=num(t.value);recompute(p);saveP(p);clearTimeout(ledRecalc.t);ledRecalc.t=setTimeout(ledRecalc,200);return}
   if(f==='bondRate'||f==='wMonths'){p[f]=t.value===''?'':+t.value;if(f==='bondRate')p.bondManual=false;else p.wManual=false;recompute(p);saveP(p);document.querySelector(`[data-hwcell="${id}"]`).innerHTML=hwCell(p);return}
   if(f==='completed'){p.completedManual=!!t.value;p.completed=t.value||p.endDate||'';t.classList.toggle('man',!!t.value)}
   else p[f]=t.value;
