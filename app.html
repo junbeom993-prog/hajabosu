@@ -287,6 +287,10 @@ body.ro .chip input{pointer-events:none}
 .savebar.dirty{border-color:#f5b971;background:#fff8ef}.savebar.dirty span{color:#b54708}
 .savebar.ok span{color:var(--ok)}
 .savebar .btn{min-width:90px}
+.rov{display:grid;gap:4px;background:#f6f8fb;border:1px solid var(--line2);border-radius:8px;padding:10px 12px;font-size:13px}
+.rov span{color:var(--sub);display:inline-block;min-width:110px}
+.gchip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:8px;padding:2px 4px 2px 2px;background:#fff}
+.gchip input{width:6.5em;border:0;padding:4px 6px}
 .ndlink{color:var(--warn);font-weight:700;cursor:pointer;text-decoration:underline}
 .ltbl tr.grp td{background:#f3f6fa;font-weight:700;font-size:12.5px;padding:8px 10px;color:var(--ink,#222);position:sticky;top:33px}
 .ltbl tr.grp .dot{margin-right:6px}
@@ -425,7 +429,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1117';
+const APPVER='2026.12.04-1121';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -853,7 +857,9 @@ function renderEdBook(){
     <div class="g2">${F('startDate','공사 시작일 (착공)',p.startDate,'date')}${F('endDate','공사 종료일',p.endDate,'date')}</div>
     <div class="f"><label class="inl" style="justify-content:space-between">준공연월일 <label class="sw"><input type="checkbox" id="cManual" ${p.completedManual?'checked':''}> 준공일 따로 입력</label></label>
       <input type="date" id="e_completed" data-k="completed" value="${esc(p.completed||'')}" ${p.completedManual?'':'disabled'} class="in"><span class="hint">${p.completedManual?'공사 종료일과 다른 준공일을 직접 입력합니다.':'공사 종료일이 자동으로 준공일이 됩니다.'}</span></div>
-    ${F('contract','계약금액 (원)',p.contract?Number(p.contract).toLocaleString():'','text','inputmode="numeric"')}
+    ${p.acct?`<div class="f"><label>계약금액 · 하자보증금액 · 하자담보책임기간 <span class="hint">예산 집행에서 입력한 값</span></label>
+      <div class="rov"><div><span>계약금액</span><b>${esc(won(p.contract)||'-')}</b></div><div><span>하자보증금액</span><b>${esc(won(p.bond)||'-')}</b>${p.contract&&p.bond?` <span class="hint">(${(p.bond/p.contract*100).toFixed(2).replace(/\.?0+$/,'')}%)</span>`:''}</div><div><span>하자담보책임기간</span><b>${esc(w.txt||'준공일이 정해지면 자동')}</b> <span class="hint">${p.wManual?'직접 입력':(p.wMonths||'')+'개월'}</span></div></div>
+      <button class="btn" data-goled="${esc(p.acct)}" style="margin-top:6px;font-size:12px">예산 집행에서 수정 ›</button></div>`:`${F('contract','계약금액 (원)',p.contract?Number(p.contract).toLocaleString():'','text','inputmode="numeric"')}
     <div class="g2"><div class="f"><label>하자보증 비율 (%)</label><input type="number" step="0.1" id="e_bondRate" data-k="bondRate" value="${esc(p.bondRate??'')}" ${p.bondManual?'disabled':''}></div>
       <div class="f"><label class="inl" style="justify-content:space-between">하자보증금액 <label class="sw"><input type="checkbox" id="bManual" ${p.bondManual?'checked':''}> 직접 입력</label></label><input id="e_bond" data-k="bond" inputmode="numeric" value="${p.bond?Number(p.bond).toLocaleString():''}" ${p.bondManual?'':'disabled'}></div></div>
     <div class="hint" id="bondHint" style="margin:-4px 0 9px">${p.bondManual?(p.contract&&p.bond?'계약금액의 '+(p.bond/p.contract*100).toFixed(2)+'%':''):'계약금액 × 비율로 자동 계산됩니다.'}</div>
@@ -861,7 +867,7 @@ function renderEdBook(){
       <div class="inl"><label class="sw" style="color:inherit;font-size:13px"><input type="radio" name="wm" value="a" ${!p.wManual?'checked':''}> 준공일부터</label><input type="number" data-k="wMonths" value="${esc(p.wMonths)}" min="1" ${p.wManual?'disabled':''} class="in" style="width:80px"> 개월</div>
       <label class="sw" style="color:inherit;font-size:13px"><input type="radio" name="wm" value="m" ${p.wManual?'checked':''}> 시작일·종료일 직접 입력</label>
       ${p.wManual?`<div class="g2"><input type="date" data-k="wStart" value="${esc(p.wStart)}" class="in"><input type="date" data-k="wEnd" value="${esc(p.wEnd)}" class="in"></div>`:''}
-      <div class="hint" id="whint">→ ${esc(w.txt||'준공일이 정해지면 자동 계산됩니다')}</div></div>
+      <div class="hint" id="whint">→ ${esc(w.txt||'준공일이 정해지면 자동 계산됩니다')}</div></div>`}
     ${F('contractor','계약상대자',p.contractor)}
     <div class="g2">${F('address','주소',p.address)}${F('phone','연락처',p.phone)}</div>
     <div class="f"><label>메모 (양식에 출력되지 않음)</label><textarea data-k="memo" rows="2">${esc(p.memo||'')}</textarea></div></div>`;
@@ -1139,6 +1145,9 @@ async function restoreDlg(){
 let ledAcct='sum',ledQ='',ledIns='';
 const insSel=p=>{const L=staffNames(),v=p.inspector||'';return `<select class="isel" data-lid="${esc(p.id)}" data-lf="inspector"><option value="">- 미지정 -</option>${(v&&!L.includes(v)?[v,...L]:L).map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</select>`};
 const nhBtn=p=>`<button class="nh ${p.noHw?'on':''}" data-hw="${esc(p.id)}" data-nh="${esc(p.id)}" title="하자관리가 필요 없는 건(구매·측정·A/S 등)">${p.noHw?'✓ 하자 대상 아님':'하자 대상 아님'}</button>`;
+const GONG0=['건축','전기','기계','소방','통신','환경','방재','승강기'];
+const gongNames=()=>Array.isArray(S.gongs)?S.gongs.filter(Boolean):GONG0;
+const gongSel=(p,attrs)=>{const L=gongNames(),v=p.gong||'';return `<select class="isel" ${attrs}><option value="">-</option>${(v&&!L.includes(v)?[v,...L]:L).map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</select>`};
 const noDate=()=>P.filter(p=>!p.noHw&&!p.endDate&&!p.completed);
 const MONTHS=[3,4,5,6,7,8,9,10,11,12,1,2];
 const acctList=()=>S.accounts||[];
@@ -1197,7 +1206,7 @@ function renderLedAcct(){
       <td class="cmp">${I('completed',p.completed,'type="date" title="비우면 공사 종료일이 준공일이 됩니다"'+(p.completedManual?' class="man"':''))}${nhBtn(p)}</td>
       <td>${I('contract',p.contract?Number(p.contract).toLocaleString():'','inputmode="numeric" class="num"')}</td>
       <td class="calc" data-cum="${id}">${cum.toLocaleString()}</td><td class="calc" data-rem="${id}" style="color:${b&&b-cum<0?'var(--red)':'inherit'}">${b?(b-cum).toLocaleString():''}</td>
-      ${a.gong?`<td>${I('gong',p.gong,'list="gongSug" style="width:4.5em"')}</td>`:''}
+      ${a.gong?`<td>${gongSel(p,`data-lid="${id}" data-lf="gong"`)}</td>`:''}
       <td>${I('contractor',p.contractor,'style="width:9em"')}</td><td>${insSel(p)}</td>
       <td class="wr">${I('bondRate',p.bondRate,'type="number" step="0.1" min="0" class="sm" title="하자보증 비율 (%)"')}<span>%</span>${I('wMonths',p.wMonths,'type="number" min="0" class="sm" title="하자담보 책임기간 (개월)"')}<span>개월</span></td><td class="hw" data-hwcell="${id}">${hwCell(p)}</td><td>${I('note',p.note,'style="width:7em"')}</td>
       <td><button class="x" data-ldel="${id}" title="이 행 삭제">×</button></td></tr>`}).join('');
@@ -1248,7 +1257,7 @@ function ledAddForm(acct){
       <div class="f"><label>구분</label><select id="la_kind" class="in">${['품의','품의서','발주','전도','공사'].map(k=>`<option>${k}</option>`).join('')}</select></div>
       <div class="f"><label>집행금액 (원) *</label><input id="la_amt" class="in num" inputmode="numeric" placeholder="0"></div></div>
     <div class="f"><label>내용 (공사명) *</label><input id="la_name" class="in" placeholder="예: 3층 병동 천장 보수공사"></div>
-    <div class="g2"><div class="f"><label>업체</label><input id="la_ven" class="in"></div><div class="f" id="la_gongF"><label>공종</label><input id="la_gong" class="in" list="la_gongSug"><datalist id="la_gongSug">${['건축','전기','기계','소방','통신','환경','승강기'].map(x=>`<option value="${x}">`).join('')}</datalist></div></div>
+    <div class="g2"><div class="f"><label>업체</label><input id="la_ven" class="in"></div><div class="f" id="la_gongF"><label>공종</label>${gongSel({},'id="la_gong" class="in"')}</div></div>
     <div class="g3"><div class="f"><label>공사 시작일 (착공)</label><input id="la_s" class="in" type="date"></div><div class="f"><label>공사 종료일</label><input id="la_e" class="in" type="date"></div><div class="f"><label>준공일 <span class="hint">비우면 종료일</span></label><input id="la_c" class="in" type="date"></div></div>
     <div class="g3" id="la_wF"><div class="f"><label>하자보증 비율 (%)</label><input id="la_rate" class="in" type="number" step="0.1" min="0" value="${esc(S.defRate??3)}"></div><div class="f"><label>하자담보 책임기간 (개월)</label><input id="la_mon" class="in" type="number" min="0" value="${esc(S.defMonths||26)}"></div><div class="f"><label>하자보증금액</label><div id="la_bond" class="in" style="background:#f9fafb;color:var(--sub)">-</div></div></div>
     <label class="sw" style="margin:2px 0 8px"><input type="checkbox" id="la_nohw"> 하자 대상 아님 (구매·측정·A/S 등 하자관리가 필요 없는 건)</label>
@@ -1459,12 +1468,16 @@ function openModal(html,onBtn){const m=$('#modal');m.innerHTML=`<div class="moda
     if(e.target.id==='addTrade')$('#cats').insertAdjacentHTML('beforeend',`<div class="cat"><div class="f"><label>공종</label><input class="ct" placeholder="예: 소방"></div><button class="btn" data-addgrp>+ 분야 추가</button></div>`);
     if(e.target.id==='addIns'){const n=$('#newIns').value.trim();if(n){$('#insRows').insertAdjacentHTML('beforeend',insRow(n,PALETTE[$('#insRows').children.length%PALETTE.length]));$('#newIns').value=''}}
     if(e.target.dataset.delins!==undefined)e.target.closest('.insrow').remove();
+    if(e.target.dataset.delg!==undefined)e.target.closest('.gchip').remove();
+    if(e.target.id==='addGong'){const n=$('#newGong').value.trim();if(n){$('#gongRows').insertAdjacentHTML('beforeend',`<span class="gchip"><input class="in gname" value="${esc(n)}"><button class="x" data-delg title="빼기">×</button></span>`);$('#newGong').value=''}}
     if(e.target.id==='upApp')return;
     const b=e.target.dataset.m;if(b){if(onBtn&&onBtn(b,m)===false)return;m.innerHTML=''}}}
 const grpHTML=g=>`<div class="f"><label>분야 <input class="cg in" value="${esc(g.name)}" placeholder="분야명" style="width:150px;padding:2px 6px"> 항목 (한 줄에 하나)</label><textarea class="ci">${esc(g.items.join('\n'))}</textarea></div>`;
 const insRow=(n,c)=>`<div class="insrow inl" style="margin-bottom:6px"><input type="color" value="${c}" class="ic"><input class="in iname" value="${esc(n)}" style="max-width:200px"><button class="x" data-delins title="목록에서 빼기">×</button></div>`;
 $('#bSet').onclick=()=>{
   openModal(`<h2>설정 <span class="hint">(모든 담당자에게 공통 적용)</span></h2>
+  <div class="sec"><h2>공종 목록 <span class="hint">예산 집행 공종 칸 선택지</span></h2><div id="gongRows" style="display:flex;flex-wrap:wrap;gap:6px">${gongNames().map(g=>`<span class="gchip"><input class="in gname" value="${esc(g)}"><button class="x" data-delg title="빼기">×</button></span>`).join('')}</div>
+    <div class="add" style="margin-top:8px"><input id="newGong" placeholder="공종 추가 (예: 조경)"><button id="addGong">추가</button></div></div>
   <div class="sec"><h2>담당자 · 달력 색상</h2><div id="insRows">${staffNames().map(n=>insRow(n,colorOf(n))).join('')}</div>
     <div class="add"><input id="newIns" placeholder="담당자 이름 추가"><button id="addIns">추가</button></div><div class="hint" style="margin-top:6px">여기 있는 이름이 담당 칸 선택 목록에 나옵니다. 이름을 바꾸면 그 담당자의 공사도 함께 바뀝니다. ×로 빼도 이미 지정된 공사의 담당은 그대로 남습니다.</div></div>
   <div class="sec"><h2>프로그램 업데이트 <span class="hint">현재 버전 ${esc(APPVER)}</span></h2><p class="hint" style="margin:0 0 8px">새 버전 파일(index.html)을 받으면 여기에 한 번만 올리세요. 모든 사람이 <b>새로고침(F5)</b>만 하면 새 버전으로 바뀝니다. 비밀번호·자료는 그대로입니다.</p>
@@ -1481,7 +1494,7 @@ $('#bSet').onclick=()=>{
     const before=staffNames(),rows=[...el.querySelectorAll('.insrow')];
     const colors={};rows.forEach(r=>{const n=r.querySelector('.iname').value.trim();if(n)colors[n]=r.querySelector('.ic').value});
     rows.forEach((r,i)=>{const old=before[i],n=r.querySelector('.iname').value.trim();if(old&&n&&old!==n){P.filter(p=>p.inspector===old).forEach(p=>{p.inspector=n;saveP(p)});C.filter(c=>c.inspector===old).forEach(c=>{c.inspector=n;commitC(c)})}});
-    S.colors=Object.assign({},S.colors,colors);S.staff=rows.map(r=>r.querySelector('.iname').value.trim()).filter(Boolean);
+    S.colors=Object.assign({},S.colors,colors);S.staff=rows.map(r=>r.querySelector('.iname').value.trim()).filter(Boolean);S.gongs=[...new Set([...el.querySelectorAll('.gname')].map(x=>x.value.trim()).filter(Boolean))];
 
     {const r=$('#s_phr').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');if(r&&!/^[\w.-]+\/[\w.-]+$/.test(r)){toast('사진 저장소는 아이디/이름 형식으로 넣어 주세요');return false}S.photoRepo=r&&r!==G.repo?r:''}
     S.tplOk=$('#s_ok').value;S.tplBad=$('#s_bad').value;S.autoKind=$('#s_kind').checked;S.minRows=+$('#s_rows').value||13;
