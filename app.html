@@ -425,7 +425,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1113';
+const APPVER='2026.12.04-1117';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -1109,7 +1109,31 @@ async function xls(list){
   const nm=list.length===1?`${kind}_${((tab==='cert'?certProj(list[0]).name:list[0].name)||'').replace(/[\\/:*?"<>|&#'()]/g,'').trim()}`:`${kind}_${tab==='book'?bLabel(curB).replace(/\s/g,''):today()}_${list.length}건`;
   dl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),nm+'.xlsx')}
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
-$('#bBackup').onclick=async()=>{try{const d=await readAll();dl(new Blob([JSON.stringify(d,null,1)],{type:'application/json'}),`하자관리부_백업_${today()}.json`)}catch(e){toast('폴더를 읽을 수 없습니다')}};
+async function backupFile(){try{const d=await readAll();dl(new Blob([JSON.stringify(d,null,1)],{type:'application/json'}),`하자관리_백업_${today()}.json`)}catch(e){toast('자료를 읽을 수 없습니다')}}
+$('#bBackup').onclick=()=>openModal(`<h2>백업 · 복구</h2><div class="sec"><h2>지운 항목 되살리기</h2><p class="hint" style="margin:0 0 8px">실수로 지운 공사·집행 내역·완료확인서를 GitHub에 남아 있는 예전 기록에서 찾아 되살립니다.</p><button class="btn pri" data-m="rv">지운 항목 찾기</button></div>
+  <div class="sec"><h2>백업 파일 받기</h2><p class="hint" style="margin:0 0 8px">지금 자료 전체를 이 PC에 파일로 받아 둡니다.</p><button class="btn" data-m="bk">백업 파일 받기</button></div><div style="text-align:right"><button class="btn" data-m="x">닫기</button></div>`,m=>{if(m==='bk')backupFile();if(m==='rv')setTimeout(restoreDlg,0)});
+async function restoreDlg(){
+  openModal(`<h2>지운 항목 되살리기</h2><p class="hint">최근 저장 기록을 거슬러 올라가며 <b>지금은 없는</b> 공사·집행 내역·완료확인서를 찾습니다.</p><div id="rvList" class="sec"><div class="hint" id="rvMsg">기록 불러오는 중…</div></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center"><button class="btn" id="rvMore" hidden>더 예전 기록 찾기</button><button class="btn" data-m="x">닫기</button><button class="btn pri" data-m="ok">선택한 항목 되살리기</button></div>`,m=>{
+    if(m!=='ok')return;const ids=[...document.querySelectorAll('#rvList input[data-rv]:checked')].map(x=>x.dataset.rv);if(!ids.length){toast('되살릴 항목을 고르세요');return false}
+    let np=0,nc=0;ids.forEach(k=>{const f=found.get(k);if(!f)return;const o=JSON.parse(JSON.stringify(f.o));
+      if(f.kind==='p'){if(P.some(x=>x.id===o.id))return;normalize(o);recompute(o);P.push(o);saveP(o);np++}else{if(C.some(x=>x.id===o.id))return;C.push(o);commitC(o);nc++}});
+    all();toast(`되살렸습니다: 공사·집행 ${np}건, 확인서 ${nc}건`)});
+  const found=new Map();let commits=[],pos=0,page=1;
+  const fmt=d=>{const x=new Date(d);return `${x.getMonth()+1}/${x.getDate()} ${String(x.getHours()).padStart(2,'0')}:${String(x.getMinutes()).padStart(2,'0')}`};
+  const draw=()=>{const L=[...found.values()].sort((a,b)=>b.when.localeCompare(a.when));const box=$('#rvList');if(!box)return;
+    box.innerHTML=(L.length?L.map(f=>{const o=f.o,t=f.kind==='p'?(o.acct?'집행·공사':'공사'):'완료확인서',nm=f.kind==='p'?o.name:(certProj(o).name||'(공사 미선택)')+' 확인서';
+      return `<label class="inl" style="padding:6px 0;border-bottom:1px solid var(--line2);gap:8px;align-items:flex-start"><input type="checkbox" data-rv="${esc(f.kind+':'+o.id)}" style="margin-top:3px"><span style="flex:1"><b>${esc(nm||'(이름 없음)')}</b><br><span class="hint">${t}${o.contract?' · '+won(o.contract):''}${o.completed?' · 준공 '+dot(o.completed):''}${o.inspector?' · '+esc(o.inspector):''} · ${esc(fmt(f.when))} 기록까지 있었음</span></span></label>`}).join(''):'')
+      +`<div class="hint" id="rvMsg" style="margin-top:6px">${pos<commits.length?'찾는 중…':L.length?`최근 기록 ${pos}개를 확인했습니다.`:`최근 기록 ${pos}개에서 지운 항목을 찾지 못했습니다.`}</div>`};
+  const scan=async n=>{const end=Math.min(commits.length,pos+n);
+    for(;pos<end;pos++){const cm=commits[pos];let d;try{const r=await fetch(`${cpath('data.json')}?ref=${cm.sha}`,{headers:ghH({Accept:'application/vnd.github.raw'})});if(!r.ok)continue;d=JSON.parse(await r.text())}catch(e){continue}
+      const when=cm.commit&&(cm.commit.author||cm.commit.committer||{}).date||'';
+      Object.values(d.projects||{}).forEach(o=>{const k='p:'+o.id;if(!P.some(x=>x.id===o.id)&&!found.has(k))found.set(k,{kind:'p',o,when})});
+      Object.values(d.certs||{}).forEach(o=>{const k='c:'+o.id;if(!C.some(x=>x.id===o.id)&&!found.has(k))found.set(k,{kind:'c',o,when})});
+      if(pos%3===0)draw()}draw();if($('#rvMore'))$('#rvMore').hidden=pos>=commits.length&&commits.length<page*100};
+  try{commits=await ghj(`${GH}/repos/${G.repo}/commits?path=data.json&per_page=100`)}catch(e){$('#rvMsg').textContent='기록을 불러오지 못했습니다: '+e.message;return}
+  $('#rvMore').onclick=async()=>{if(pos>=commits.length){page++;try{const more=await ghj(`${GH}/repos/${G.repo}/commits?path=data.json&per_page=100&page=${page}`);commits=commits.concat(more)}catch(e){}}await scan(30)};
+  await scan(30)}
 
 /* ---------- 예산 집행 (계정별 사용현황) ---------- */
 let ledAcct='sum',ledQ='',ledIns='';
