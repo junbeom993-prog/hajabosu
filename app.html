@@ -276,6 +276,9 @@ body.ro .chip input{pointer-events:none}
 .ltbl .nh.on{background:#fff4e5;border-color:var(--warn);color:#b54708;font-weight:700}
 @keyframes flash{from{background:#fff3c4}to{background:transparent}}
 .ltbl tr.flash td{animation:flash 2.5s ease-out}
+.ltbl td.wr{white-space:nowrap;font-size:12px;color:var(--sub)}
+.ltbl td.wr input.sm{width:3.6em;text-align:right;padding:5px 3px}
+.ltbl td.wr span{margin:0 4px 0 1px}
 .ndlink{color:var(--warn);font-weight:700;cursor:pointer;text-decoration:underline}
 .ltbl tr.grp td{background:#f3f6fa;font-weight:700;font-size:12.5px;padding:8px 10px;color:var(--ink,#222);position:sticky;top:33px}
 .ltbl tr.grp .dot{margin-right:6px}
@@ -414,7 +417,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1031';
+const APPVER='2026.12.04-1033';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -1129,7 +1132,7 @@ function renderLedAcct(){
       <td class="calc" data-cum="${id}">${cum.toLocaleString()}</td><td class="calc" data-rem="${id}" style="color:${b&&b-cum<0?'var(--red)':'inherit'}">${b?(b-cum).toLocaleString():''}</td>
       ${a.gong?`<td>${I('gong',p.gong,'list="gongSug" style="width:4.5em"')}</td>`:''}
       <td>${I('contractor',p.contractor,'style="width:9em"')}</td><td>${insSel(p)}</td>
-      <td class="hw" data-hwcell="${id}">${hwCell(p)}</td><td>${I('note',p.note,'style="width:7em"')}</td>
+      <td class="wr">${I('bondRate',p.bondRate,'type="number" step="0.1" min="0" class="sm" title="하자보증 비율 (%)"')}<span>%</span>${I('wMonths',p.wMonths,'type="number" min="0" class="sm" title="하자담보 책임기간 (개월)"')}<span>개월</span></td><td class="hw" data-hwcell="${id}">${hwCell(p)}</td><td>${I('note',p.note,'style="width:7em"')}</td>
       <td><button class="x" data-ldel="${id}" title="이 행 삭제">×</button></td></tr>`}).join('');
   $('#ledMain').innerHTML=`<div class="ledhead"><div><h2>[ ${esc(a.name)} 사용현황 ]</h2><p class="hint">공사기간·준공일을 넣으면 <b>하자관리부와 달력에 자동 등록</b>됩니다. 하자관리가 필요 없는 건(청소·측정·구매 등)은 ⊘로 제외하세요.</p></div>
     <div class="inl" style="flex-wrap:wrap"><button class="btn pri" id="ledAdd">＋ 집행 추가</button><button class="btn" id="ledExp">엑셀로 내보내기</button></div></div>
@@ -1140,8 +1143,8 @@ function renderLedAcct(){
   <datalist id="kindSug"><option value="품의"><option value="품의서"><option value="발주"><option value="전도"><option value="공사"></datalist>
   <datalist id="gongSug">${['건축','전기','기계','소방','통신','환경','승강기'].map(x=>`<option value="${x}">`).join('')}</datalist>
   <datalist id="insSug">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-  <div class="tblwrap"><table class="ltbl"><thead><tr><th>NO</th><th>날짜</th><th>구분</th><th>내용</th><th>공사기간</th><th>준공일</th><th>집행금액</th><th>집행누계</th><th>잔여예산</th>${a.gong?'<th>공종</th>':''}<th>업체</th><th>담당</th><th>하자관리</th><th>비고</th><th></th></tr></thead>
-  <tbody>${rows||`<tr><td colspan="15" class="empty">아직 집행 내역이 없습니다. [＋ 집행 추가]를 누르세요.</td></tr>`}</tbody></table></div>`}
+  <div class="tblwrap"><table class="ltbl"><thead><tr><th>NO</th><th>날짜</th><th>구분</th><th>내용</th><th>공사기간</th><th>준공일</th><th>집행금액</th><th>집행누계</th><th>잔여예산</th>${a.gong?'<th>공종</th>':''}<th>업체</th><th>담당</th><th>하자 비율·기간</th><th>하자관리</th><th>비고</th><th></th></tr></thead>
+  <tbody>${rows||`<tr><td colspan="16" class="empty">아직 집행 내역이 없습니다. [＋ 집행 추가]를 누르세요.</td></tr>`}</tbody></table></div>`}
 function renderLedNodate(){
   const names=insNames(),q=ledQ.trim(),all=noDate();
   const L=all.filter(p=>(!q||((p.name||'')+(p.contractor||'')+(p.note||'')).includes(q))&&(!ledIns||(ledIns==='-'?!p.inspector:p.inspector===ledIns)))
@@ -1149,7 +1152,7 @@ function renderLedNodate(){
   const cntOf=n=>all.filter(p=>(p.inspector||'')===n).length;
   let last=null,i=0;
   const rows=L.map(p=>{const id=esc(p.id),I=(f,v,x='')=>`<input data-lid="${id}" data-lf="${f}" value="${esc(v??'')}" ${x}>`;let g='';
-    if((p.inspector||'')!==last){last=p.inspector||'';g=`<tr class="grp"><td colspan="12"><span class="dot" style="background:${colorOf(last)}"></span>${esc(last||'담당자 미지정')} <span class="hint">${L.filter(x=>(x.inspector||'')===last).length}건</span></td></tr>`}
+    if((p.inspector||'')!==last){last=p.inspector||'';g=`<tr class="grp"><td colspan="13"><span class="dot" style="background:${colorOf(last)}"></span>${esc(last||'담당자 미지정')} <span class="hint">${L.filter(x=>(x.inspector||'')===last).length}건</span></td></tr>`}
     return g+`<tr data-row="${id}" class="${p.noHw?'nohw':''}"><td class="no">${++i}</td>
       <td>${insSel(p)}</td><td class="acn">${esc((acctOf(p.acct)||{}).name||'(하자관리 공사)')}</td>
       <td>${I('regDate',p.regDate,'type="date"')}</td>
@@ -1158,15 +1161,15 @@ function renderLedNodate(){
       <td class="cmp">${I('completed',p.completed,'type="date" title="비우면 공사 종료일이 준공일이 됩니다"'+(p.completedManual?' class="man"':''))}${nhBtn(p)}</td>
       <td class="calc">${(+p.contract||0).toLocaleString()}</td>
       <td>${I('contractor',p.contractor,'style="width:9em"')}</td>
-      <td class="hw" data-hwcell="${id}">${hwCell(p)}</td><td>${I('note',p.note,'style="width:7em"')}</td><td></td></tr>`}).join('');
+      <td class="wr">${I('bondRate',p.bondRate,'type="number" step="0.1" min="0" class="sm" title="하자보증 비율 (%)"')}<span>%</span>${I('wMonths',p.wMonths,'type="number" min="0" class="sm" title="하자담보 책임기간 (개월)"')}<span>개월</span></td><td class="hw" data-hwcell="${id}">${hwCell(p)}</td><td>${I('note',p.note,'style="width:7em"')}</td><td></td></tr>`}).join('');
   $('#ledMain').innerHTML=`<div class="ledhead"><div><h2>📅 공사기간·준공일 미입력 <span class="hint" style="font-size:14px">${all.length}건</span></h2><p class="hint">담당자별로 모았습니다. <b>공사기간(착공~종료)</b>이나 <b>준공일</b>을 넣으면 하자관리부·달력에 자동 등록되고, 다음에 이 목록에서 빠집니다.<br>담당 칸에서 이름을 고르고, 하자관리가 필요 없는 건(구매·측정·A/S 등)은 준공일 옆 <b>[하자 대상 아님]</b>을 누르세요. 다시 누르면 되돌아갑니다.</p></div></div>
   <div class="ledsum"><div style="flex:1;display:flex;gap:6px;flex-wrap:wrap">
     <select id="ledIns" class="in" style="max-width:220px"><option value="">담당자 전체 (${all.length})</option>${names.filter(cntOf).map(n=>`<option value="${esc(n)}" ${ledIns===n?'selected':''}>${esc(n)} (${cntOf(n)})</option>`).join('')}<option value="-" ${ledIns==='-'?'selected':''}>담당자 미지정 (${cntOf('')})</option></select>
     ${me&&cntOf(me)?`<button class="btn" data-onlyme="1">내 것만 보기 (${cntOf(me)})</button>`:''}</div>
     <input id="ledQ" class="in" placeholder="내용·업체 검색" value="${esc(ledQ)}" style="max-width:200px"></div>
   <datalist id="insSug">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-  <div class="tblwrap"><table class="ltbl"><thead><tr><th>NO</th><th>담당</th><th>계정</th><th>날짜</th><th>내용</th><th>공사기간</th><th>준공일</th><th>집행금액</th><th>업체</th><th>하자관리</th><th>비고</th><th></th></tr></thead>
-  <tbody>${rows||`<tr><td colspan="12" class="empty">일정을 넣지 않은 공사가 없습니다 👍</td></tr>`}</tbody></table></div>`}
+  <div class="tblwrap"><table class="ltbl"><thead><tr><th>NO</th><th>담당</th><th>계정</th><th>날짜</th><th>내용</th><th>공사기간</th><th>준공일</th><th>집행금액</th><th>업체</th><th>하자 비율·기간</th><th>하자관리</th><th>비고</th><th></th></tr></thead>
+  <tbody>${rows||`<tr><td colspan="13" class="empty">일정을 넣지 않은 공사가 없습니다 👍</td></tr>`}</tbody></table></div>`}
 /* 집행 추가 입력창 — [저장]을 눌러야 저장 */
 function ledAddForm(acct){
   const A=acctList(),L=staffNames(),mine=me&&L.includes(me)?me:'';
@@ -1180,6 +1183,7 @@ function ledAddForm(acct){
     <div class="f"><label>내용 (공사명) *</label><input id="la_name" class="in" placeholder="예: 3층 병동 천장 보수공사"></div>
     <div class="g2"><div class="f"><label>업체</label><input id="la_ven" class="in"></div><div class="f" id="la_gongF"><label>공종</label><input id="la_gong" class="in" list="la_gongSug"><datalist id="la_gongSug">${['건축','전기','기계','소방','통신','환경','승강기'].map(x=>`<option value="${x}">`).join('')}</datalist></div></div>
     <div class="g3"><div class="f"><label>공사 시작일 (착공)</label><input id="la_s" class="in" type="date"></div><div class="f"><label>공사 종료일</label><input id="la_e" class="in" type="date"></div><div class="f"><label>준공일 <span class="hint">비우면 종료일</span></label><input id="la_c" class="in" type="date"></div></div>
+    <div class="g3" id="la_wF"><div class="f"><label>하자보증 비율 (%)</label><input id="la_rate" class="in" type="number" step="0.1" min="0" value="${esc(S.defRate??3)}"></div><div class="f"><label>하자담보 책임기간 (개월)</label><input id="la_mon" class="in" type="number" min="0" value="${esc(S.defMonths||26)}"></div><div class="f"><label>하자보증금액</label><div id="la_bond" class="in" style="background:#f9fafb;color:var(--sub)">-</div></div></div>
     <label class="sw" style="margin:2px 0 8px"><input type="checkbox" id="la_nohw"> 하자 대상 아님 (구매·측정·A/S 등 하자관리가 필요 없는 건)</label>
     <div class="f"><label>비고</label><input id="la_note" class="in"></div></div>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-m="x">취소</button><button class="btn pri" data-m="ok" style="min-width:96px">저장</button></div>`,m=>{
@@ -1189,13 +1193,15 @@ function ledAddForm(acct){
     if(need.length){toast(need.join(', ')+'을(를) 넣어 주세요');return false}
     if(v('la_s')&&v('la_e')&&v('la_e')<v('la_s')){toast('공사 종료일이 시작일보다 앞섭니다');return false}
     const p=Object.assign(newLedRec(v('la_acct')),{regDate:v('la_date'),kind:v('la_kind'),name:v('la_name'),contract:num(v('la_amt')),contractor:v('la_ven'),gong:v('la_gong'),
-      inspector:v('la_ins'),startDate:v('la_s'),endDate:v('la_e'),note:v('la_note'),noHw:$('#la_nohw').checked});
+      inspector:v('la_ins'),bondRate:v('la_rate')===''?'':+v('la_rate'),wMonths:+v('la_mon')||0,startDate:v('la_s'),endDate:v('la_e'),note:v('la_note'),noHw:$('#la_nohw').checked});
     if(v('la_c')){p.completed=v('la_c');p.completedManual=true}
     recompute(p);P.push(p);saveP(p);ledAcct=p.acct;ledQ='';
     if(tab!=='led')goTab('led');else renderLedger();
     const row=document.querySelector(`[data-row="${p.id}"]`);if(row){row.scrollIntoView({block:'center'});row.classList.add('flash')}
     toast(p.completed&&!p.noHw?'저장했습니다 · 하자관리부에 자동 등록':'저장했습니다')});
-  $('#la_amt').oninput=e=>{const n=num(e.target.value);e.target.value=n?n.toLocaleString():''};
+  const bd=()=>{const a=num($('#la_amt').value),r=+$('#la_rate').value;$('#la_bond').textContent=a&&r?won(Math.round(a*r/100)):'-'};
+  $('#la_amt').oninput=e=>{const n=num(e.target.value);e.target.value=n?n.toLocaleString():'';bd()};$('#la_rate').oninput=bd;
+  $('#la_nohw').onchange=e=>{$('#la_wF').style.opacity=e.target.checked?.4:1};
   const gf=()=>{const a=acctOf($('#la_acct').value);$('#la_gongF').style.visibility=a&&a.gong?'visible':'hidden'};$('#la_acct').onchange=gf;gf();
   setTimeout(()=>(acct?$('#la_name'):$('#la_acct')).focus(),0)}
 function ledRecalc(){const a=acctOf(ledAcct);if(!a)return;const b=+a.budget||0;let cum=0;
@@ -1224,6 +1230,7 @@ $('#ledView').addEventListener('input',e=>{const t=e.target;
   if(t.id==='ledBudget'){const a=acctOf(ledAcct);a.budget=num(t.value);saveSettings();ledRecalc();return}
   const id=t.dataset.lid;if(!id)return;const p=P.find(x=>x.id===id);if(!p)return;const f=t.dataset.lf;
   if(f==='contract'){p.contract=num(t.value);recompute(p);saveP(p);ledRecalc();return}
+  if(f==='bondRate'||f==='wMonths'){p[f]=t.value===''?'':+t.value;if(f==='bondRate')p.bondManual=false;else p.wManual=false;recompute(p);saveP(p);document.querySelector(`[data-hwcell="${id}"]`).innerHTML=hwCell(p);return}
   if(f==='completed'){p.completedManual=!!t.value;p.completed=t.value||p.endDate||'';t.classList.toggle('man',!!t.value)}
   else p[f]=t.value;
   recompute(p);saveP(p);
