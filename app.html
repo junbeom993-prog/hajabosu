@@ -446,7 +446,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1143';
+const APPVER='2026.12.04-1318';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -640,7 +640,7 @@ function calc(p,bi=curB){
   const comp=pd(p.completed),{ws,we}=warr(p),insp=pd(p.inspectOverride)||pd(batchDate(bi));
   const round=comp?bi-bIdx(comp):null;
   const due=!!(comp&&!p.noHw&&round>=1&&(!we||we>=bStart(bi)));
-  const auto=!p.kindOverride||p.kindOverride==='auto';
+  const auto=true;
   const kind=auto?(we&&we<=bEnd(bi)?'만료':'정기'):p.kindOverride;
   const bad=allItems(p).some(i=>i.c&&i.c.content&&i.c.content.trim()!=='없음');
   const opinion=p.opinionManual||((bad?S.tplBad:S.tplOk).replace(/\{회차\}/g,round>=1?round:'?'));
@@ -863,8 +863,7 @@ function renderEdBook(){
   const c=calc(p),w=warr(p),s=status(p),key=bKey(curB);
   const batchSec=`<div class="sec"><h2>${bLabel(curB)} 검사</h2>
     <div class="note" id="roundBox">${roundHTML(p)}</div>
-    <div class="g2">${F('inspectOverride','이 공사만 검사일 따로',p.inspectOverride||'','date')}
-      <div class="f"><label>정기 / 만료</label><select data-k="kindOverride">${[['auto','자동 ('+c.kind+')'],['정기','정기'],['만료','만료']].map(([v,l])=>`<option value="${v}" ${(p.kindOverride||'auto')===v?'selected':''}>${l}</option>`).join('')}</select></div></div>
+    ${F('inspectOverride','이 공사만 검사일 따로',p.inspectOverride||'','date')}
     <div class="f"><label>검사 의견 <span class="hint">(비우면 자동 문구)</span></label><textarea data-k="opinionManual" rows="2" placeholder="${esc(c.opinion)}">${esc(p.opinionManual||'')}</textarea></div></div>`;
   const infoSec=`<div class="sec"><h2>공사 정보 <span class="pill ${s.c}">${s.l}</span></h2>
     ${c.warn.map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')}
@@ -890,7 +889,7 @@ function renderEdBook(){
     <div class="f"><label>메모 (양식에 출력되지 않음)</label><textarea data-k="memo" rows="2">${esc(p.memo||'')}</textarea></div></div>`;
   const cats=catalogFull(),blocks=(p.struct&&p.struct.length)?p.struct:[{trade:'',groups:[]}];
   const structSec=`<div class="sec"><h2>검사분야 <select id="tplSel" class="in" style="width:auto;max-width:260px;padding:3px 6px;font-weight:400">${tplOptions()}</select></h2>
-    <div class="hint" style="margin-bottom:8px"><b>공종</b>을 고르고 <b>분야</b>를 누르면 항목이 자동으로 들어갑니다. 해당 항목만 체크하세요. 공종·분야·항목 목록은 [설정 → 공종 · 분야 · 항목]에서 관리합니다.</div>
+    <div class="hint" style="margin-bottom:8px"><b>공종</b>을 고르고 <b>분야</b>를 누르면 항목이 자동으로 들어갑니다. 해당 항목만 체크하세요. <b style="color:var(--ok)">한 번 체크해 두면 다음 달(다음 회차) 검사에도 그대로 들어갑니다</b> — 매달 다시 체크할 필요 없이, 하자가 생긴 달만 내용을 고치면 됩니다. 공종·분야·항목 목록은 [설정 → 공종 · 분야 · 항목]에서 관리합니다.</div>
     ${blocks.map((t,ti)=>{const cat=cats.find(c=>c.trade===t.trade),parts=[...(cat?cat.groups.map(g=>g.name):[]),...t.groups.map(g=>g.name).filter(n=>!cat||!cat.groups.some(g=>g.name===n))];
       return `<div class="tblk"><div class="inl" style="margin-bottom:8px"><b style="font-size:12px;color:var(--sub);white-space:nowrap">공종</b><select class="in" data-trsel="${ti}" style="font-weight:700"><option value="">— 공종 선택 —</option>${[...new Set([...cats.map(c=>c.trade),t.trade].filter(Boolean))].map(n=>`<option ${n===t.trade?'selected':''}>${esc(n)}</option>`).join('')}</select>${blocks.length>1?`<button class="btn" data-deltr="${ti}" style="font-size:12px;padding:4px 8px">이 공종 빼기</button>`:''}</div>
         ${t.trade?`<div class="pchips"><b style="font-size:12px;color:var(--sub);margin-right:4px">분야</b>${parts.length?parts.map(n=>`<button class="pchip ${t.groups.some(g=>g.name===n)?'on':''}" data-part="${ti}|${esc(n)}">${esc(n)}</button>`).join(''):'<span class="hint">이 공종에 분야가 없습니다. [설정]에서 추가하세요.</span>'}</div>`:''}
