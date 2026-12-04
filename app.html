@@ -274,6 +274,8 @@ body.ro .chip input{pointer-events:none}
 .ltbl .nh{border:1px solid var(--line);background:#fff;border-radius:5px;font-size:11px;padding:3px 6px;color:var(--sub);cursor:pointer;margin-left:3px}
 .ltbl .nh:hover{border-color:var(--warn);color:var(--warn)}
 .ltbl .nh.on{background:#fff4e5;border-color:var(--warn);color:#b54708;font-weight:700}
+@keyframes flash{from{background:#fff3c4}to{background:transparent}}
+.ltbl tr.flash td{animation:flash 2.5s ease-out}
 .ndlink{color:var(--warn);font-weight:700;cursor:pointer;text-decoration:underline}
 .ltbl tr.grp td{background:#f3f6fa;font-weight:700;font-size:12.5px;padding:8px 10px;color:var(--ink,#222);position:sticky;top:33px}
 .ltbl tr.grp .dot{margin-right:6px}
@@ -412,7 +414,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1023';
+const APPVER='2026.12.04-1031';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -905,7 +907,7 @@ function goTab(t,o={}){
   all();window.scrollTo(0,0)}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>goTab(b.dataset.tab));
 $('#brand').onclick=e=>{e.preventDefault();goTab('home')};
-$('#bLedAdd').onclick=()=>{if(ledAcct==='sum'&&acctList()[0])ledAcct=(acctList().find(a=>recsOf(a.id).length)||acctList()[0]).id;goTab('led');setTimeout(()=>$('#ledAdd')&&$('#ledAdd').click(),0)};
+$('#bLedAdd').onclick=()=>ledAddForm(acctOf(ledAcct)?ledAcct:'');
 $('#list').addEventListener('click',e=>{
   const pk=e.target.dataset.pick;if(pk){e.target.checked?picked[tab].add(pk):picked[tab].delete(pk);renderList();return}
   const it=e.target.closest('.item');if(it){tab==='cert'?selC=it.dataset.id:sel=it.dataset.id;all()}});
@@ -1165,6 +1167,37 @@ function renderLedNodate(){
   <datalist id="insSug">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <div class="tblwrap"><table class="ltbl"><thead><tr><th>NO</th><th>담당</th><th>계정</th><th>날짜</th><th>내용</th><th>공사기간</th><th>준공일</th><th>집행금액</th><th>업체</th><th>하자관리</th><th>비고</th><th></th></tr></thead>
   <tbody>${rows||`<tr><td colspan="12" class="empty">일정을 넣지 않은 공사가 없습니다 👍</td></tr>`}</tbody></table></div>`}
+/* 집행 추가 입력창 — [저장]을 눌러야 저장 */
+function ledAddForm(acct){
+  const A=acctList(),L=staffNames(),mine=me&&L.includes(me)?me:'';
+  openModal(`<h2>＋ 집행 추가</h2><p class="hint" style="margin:0 0 12px">입력하고 <b>[저장]</b>을 눌러야 저장됩니다. 공사기간이나 준공일을 넣으면 하자관리부·달력에 자동 등록됩니다.</p>
+  <div class="sec" id="laF">
+    <div class="g2"><div class="f"><label>계정 *</label><select id="la_acct" class="in"><option value="">- 계정 선택 -</option>${A.map(a=>`<option value="${esc(a.id)}" ${a.id===acct?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
+      <div class="f"><label>담당자 *</label><select id="la_ins" class="in"><option value="">- 선택 -</option>${L.map(n=>`<option ${n===mine?'selected':''}>${esc(n)}</option>`).join('')}</select></div></div>
+    <div class="g3"><div class="f"><label>날짜</label><input id="la_date" class="in" type="date" value="${today()}"></div>
+      <div class="f"><label>구분</label><select id="la_kind" class="in">${['품의','품의서','발주','전도','공사'].map(k=>`<option>${k}</option>`).join('')}</select></div>
+      <div class="f"><label>집행금액 (원) *</label><input id="la_amt" class="in num" inputmode="numeric" placeholder="0"></div></div>
+    <div class="f"><label>내용 (공사명) *</label><input id="la_name" class="in" placeholder="예: 3층 병동 천장 보수공사"></div>
+    <div class="g2"><div class="f"><label>업체</label><input id="la_ven" class="in"></div><div class="f" id="la_gongF"><label>공종</label><input id="la_gong" class="in" list="la_gongSug"><datalist id="la_gongSug">${['건축','전기','기계','소방','통신','환경','승강기'].map(x=>`<option value="${x}">`).join('')}</datalist></div></div>
+    <div class="g3"><div class="f"><label>공사 시작일 (착공)</label><input id="la_s" class="in" type="date"></div><div class="f"><label>공사 종료일</label><input id="la_e" class="in" type="date"></div><div class="f"><label>준공일 <span class="hint">비우면 종료일</span></label><input id="la_c" class="in" type="date"></div></div>
+    <label class="sw" style="margin:2px 0 8px"><input type="checkbox" id="la_nohw"> 하자 대상 아님 (구매·측정·A/S 등 하자관리가 필요 없는 건)</label>
+    <div class="f"><label>비고</label><input id="la_note" class="in"></div></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-m="x">취소</button><button class="btn pri" data-m="ok" style="min-width:96px">저장</button></div>`,m=>{
+    if(m!=='ok')return;
+    const v=id=>$('#'+id).value.trim(),need=[];
+    if(!v('la_acct'))need.push('계정');if(!v('la_ins'))need.push('담당자');if(!v('la_name'))need.push('내용');if(!num(v('la_amt')))need.push('집행금액');
+    if(need.length){toast(need.join(', ')+'을(를) 넣어 주세요');return false}
+    if(v('la_s')&&v('la_e')&&v('la_e')<v('la_s')){toast('공사 종료일이 시작일보다 앞섭니다');return false}
+    const p=Object.assign(newLedRec(v('la_acct')),{regDate:v('la_date'),kind:v('la_kind'),name:v('la_name'),contract:num(v('la_amt')),contractor:v('la_ven'),gong:v('la_gong'),
+      inspector:v('la_ins'),startDate:v('la_s'),endDate:v('la_e'),note:v('la_note'),noHw:$('#la_nohw').checked});
+    if(v('la_c')){p.completed=v('la_c');p.completedManual=true}
+    recompute(p);P.push(p);saveP(p);ledAcct=p.acct;ledQ='';
+    if(tab!=='led')goTab('led');else renderLedger();
+    const row=document.querySelector(`[data-row="${p.id}"]`);if(row){row.scrollIntoView({block:'center'});row.classList.add('flash')}
+    toast(p.completed&&!p.noHw?'저장했습니다 · 하자관리부에 자동 등록':'저장했습니다')});
+  $('#la_amt').oninput=e=>{const n=num(e.target.value);e.target.value=n?n.toLocaleString():''};
+  const gf=()=>{const a=acctOf($('#la_acct').value);$('#la_gongF').style.visibility=a&&a.gong?'visible':'hidden'};$('#la_acct').onchange=gf;gf();
+  setTimeout(()=>(acct?$('#la_name'):$('#la_acct')).focus(),0)}
 function ledRecalc(){const a=acctOf(ledAcct);if(!a)return;const b=+a.budget||0;let cum=0;
   recsOf(a.id).forEach(p=>{cum+=+p.contract||0;const c=document.querySelector(`[data-cum="${p.id}"]`),r=document.querySelector(`[data-rem="${p.id}"]`);if(c)c.textContent=cum.toLocaleString();if(r){r.textContent=b?(b-cum).toLocaleString():'';r.style.color=b&&b-cum<0?'var(--red)':''}});
   $('#ledUsed').textContent=won(cum)||'0원';$('#ledRem').textContent=b?won(b-cum)||'0원':'-';$('#ledRem').style.color=b-cum<0?'var(--red)':'';
@@ -1180,7 +1213,7 @@ $('#ledView').addEventListener('click',e=>{const t=e.target;
   if(t.closest('[data-ledgo]')){goTab('book');return}
   if(t.id==='ledExp'){ledExport();return}
   if(RO)return;
-  if(t.id==='ledAdd'){const p=newLedRec(ledAcct);P.push(p);saveP(p);ledQ='';renderLedger();const el=document.querySelector(`[data-lid="${p.id}"][data-lf="name"]`);if(el){el.scrollIntoView({block:'center'});el.focus()}return}
+  if(t.id==='ledAdd'){ledAddForm(acctOf(ledAcct)?ledAcct:'');return}
   if(t.dataset.ldel){const p=P.find(x=>x.id===t.dataset.ldel);arm(t,'×',()=>{P=P.filter(x=>x!==p);queue('projects',p.id,0);renderLedger();toast('삭제했습니다')});return}
   if(t.dataset.hw){const p=P.find(x=>x.id===t.dataset.hw);p.noHw=!p.noHw;saveP(p);document.querySelector(`[data-hwcell="${p.id}"]`).innerHTML=hwCell(p);document.querySelector(`[data-row="${p.id}"]`).classList.toggle('nohw',!!p.noHw);const nb=document.querySelector(`[data-nh="${p.id}"]`);if(nb)nb.outerHTML=nhBtn(p);toast(p.noHw?'하자관리 대상에서 제외했습니다':'하자관리 대상으로 되돌렸습니다');return}
   if(t.dataset.hwgo){sel=t.dataset.hwgo;goTab('proj',{st:'all'});return}
@@ -1282,7 +1315,7 @@ function openModal(html,onBtn){const m=$('#modal');m.innerHTML=`<div class="moda
     if(e.target.id==='addIns'){const n=$('#newIns').value.trim();if(n){$('#insRows').insertAdjacentHTML('beforeend',insRow(n,PALETTE[$('#insRows').children.length%PALETTE.length]));$('#newIns').value=''}}
     if(e.target.dataset.delins!==undefined)e.target.closest('.insrow').remove();
     if(e.target.id==='upApp')return;
-    const b=e.target.dataset.m;if(b){onBtn&&onBtn(b,m);m.innerHTML=''}}}
+    const b=e.target.dataset.m;if(b){if(onBtn&&onBtn(b,m)===false)return;m.innerHTML=''}}}
 const grpHTML=g=>`<div class="f"><label>분야 <input class="cg in" value="${esc(g.name)}" placeholder="분야명" style="width:150px;padding:2px 6px"> 항목 (한 줄에 하나)</label><textarea class="ci">${esc(g.items.join('\n'))}</textarea></div>`;
 const insRow=(n,c)=>`<div class="insrow inl" style="margin-bottom:6px"><input type="color" value="${c}" class="ic"><input class="in iname" value="${esc(n)}" style="max-width:200px"><button class="x" data-delins title="목록에서 빼기">×</button></div>`;
 $('#bSet').onclick=()=>{
