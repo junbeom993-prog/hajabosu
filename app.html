@@ -436,7 +436,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1129';
+const APPVER='2026.12.04-1136';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -515,7 +515,7 @@ function certBar(){const b=document.getElementById('certBar');if(!b)return;const
 function certGuard(next){const c=curC();if(!c||!certDraft.has(c.id))return next();
   openModal(`<h2>저장하지 않은 확인서</h2><p>작성 중인 완료확인서를 저장하지 않았습니다.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-m="x">계속 작성</button><button class="btn red" data-m="drop">저장 안 함</button><button class="btn pri" data-m="save">저장</button></div>`,
     m=>{if(m==='save'){commitC(c);toast('저장했습니다');next()}else if(m==='drop'){discardC(c.id);next()}})}
-window.addEventListener('beforeunload',e=>{if(certDraft.size){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(certDraft.size||(typeof planDraft!=='undefined'&&planDraft&&planDraft.dirty)){e.preventDefault();e.returnValue=''}});
 function changeNote(batch){const names=[...batch.keys()].map(k=>{const[kind,id]=k.split(':');if(kind==='settings')return '설정';const o=(kind==='projects'?P:C).find(x=>x.id===id);return o?(o.name||(kind==='certs'?'완료확인서':'')):'삭제'}).filter(Boolean);
   return (names.slice(0,3).join(', ')+(names.length>3?` 외 ${names.length-3}건`:'')).slice(0,120)||'수정'}
 async function flushAll(){if(busy||!dirty.size||!G.ok)return;busy++;setSync();
@@ -937,6 +937,7 @@ function soft(){if(tab==='home')return;renderList();renderPv();if(tab!=='cert'){
 
 /* ---------- 이벤트: 공통 ---------- */
 function goTab(t,o={}){
+  if(tab==='led'&&t!=='led'&&typeof planDraft!=='undefined'&&planDraft&&planDraft.dirty){planGuard(()=>goTab(t,o));return}
   if(tab==='cert'&&t!=='cert'&&curC()&&certDraft.has(selC)){certGuard(()=>goTab(t,o));return}
   if(t==='proj'){const p=o.st==='all'&&P.find(x=>x.id===sel);
     if(p&&p.acct&&(!p.completed||p.noHw)){ledAcct=p.acct;ledQ='';goTab('led');const r=document.querySelector(`[data-row="${p.id}"]`);if(r){r.scrollIntoView({block:'center'});r.classList.add('flash')}return}
@@ -1168,7 +1169,11 @@ const curFY=()=>fyOf(today());
 const recFY=p=>p.fy!=null&&p.fy!==''?+p.fy:p.acct?2026:(fyOf(p.regDate)??fyOf(p.completed)??curFY());
 const FY=()=>ledFY??curFY();
 const fyYears=()=>[...new Set([curFY(),FY(),...P.filter(p=>p.acct).map(recFY)])].sort((a,b)=>b-a);
-const budgetOf=(a,fy=FY())=>{const b=S.budgets&&S.budgets[fy];return b&&b[a.id]!=null?(+b[a.id]||0):(fy===2026?(+a.budget||0):0)};
+/* 월별 편성 → 합계가 계정 편성금액. 입력은 초안(planDraft)에 모았다가 [저장]을 눌러야 저장 */
+let planDraft=null;
+const planSrc=fy=>planDraft&&planDraft.fy===fy?planDraft:{mplan:(S.mplan&&S.mplan[fy])||{},total:S.budgets&&S.budgets[fy]&&S.budgets[fy]._total};
+const monthsOf=(id,fy)=>{const x=planSrc(fy).mplan[id];return x&&Object.values(x).some(v=>+v)?x:null};
+const budgetOf=(a,fy=FY())=>{const ms=monthsOf(a.id,fy);if(ms)return Object.values(ms).reduce((s,v)=>s+(+v||0),0);const b=S.budgets&&S.budgets[fy];return b&&b[a.id]!=null?(+b[a.id]||0):(fy===2026?(+a.budget||0):0)};
 const setBudget=(a,v,fy=FY())=>{S.budgets=S.budgets||{};(S.budgets[fy]=S.budgets[fy]||{})[a.id]=v};
 const fyLabel=()=>FY()+' 회계연도';
 const recsOf=(id,fy=FY())=>P.filter(p=>p.acct===id&&recFY(p)===fy).sort((a,b)=>(a.seq||0)-(b.seq||0)||(a.regDate||'').localeCompare(b.regDate||''));
@@ -1189,9 +1194,17 @@ function renderLedger(){
       <div class="mt"><span>집행 ${won(u)||'0원'}</span>${b?`<span style="color:${pct>100?'var(--red)':'inherit'}">${pct.toFixed(1)}%</span>`:''}</div><div class="prog"><i style="width:${Math.min(100,pct)}%;${pct>100?'background:var(--red)':''}"></i></div></div>`}).join('');
   ledAcct==='sum'?renderLedSum():ledAcct==='nodate'?renderLedNodate():renderLedAcct()}
 /* 편성: 전체(통) 금액 · 계정별 금액 · 계정별 월 편성 — 모두 직접 입력. 집행은 집행 내역에서 자동 */
-const totalBudget=(fy=FY())=>{const b=S.budgets&&S.budgets[fy];return b&&b._total!=null?(+b._total||0):0};
-const mplanOf=(id,m,fy=FY())=>{const x=S.mplan&&S.mplan[fy]&&S.mplan[fy][id];return x&&x[m]?+x[m]:0};
-const setMplan=(id,m,v,fy=FY())=>{S.mplan=S.mplan||{};const f=S.mplan[fy]=S.mplan[fy]||{};const a=f[id]=f[id]||{};if(v)a[m]=v;else delete a[m]};
+const totalBudget=(fy=FY())=>+planSrc(fy).total||0;
+const mplanOf=(id,m,fy=FY())=>{const x=planSrc(fy).mplan[id];return x&&x[m]?+x[m]:0};
+const ensureDraft=(fy=FY())=>{if(!planDraft||planDraft.fy!==fy){const src=planSrc(fy);planDraft={fy,mplan:JSON.parse(JSON.stringify(src.mplan||{})),total:src.total,dirty:false}}return planDraft};
+const setMplan=(id,m,v,fy=FY())=>{const d=ensureDraft(fy);const a=d.mplan[id]=d.mplan[id]||{};if(v)a[m]=v;else delete a[m];d.dirty=true;planBar()};
+function planSave(){if(!planDraft)return;const d=planDraft;S.mplan=S.mplan||{};S.mplan[d.fy]=d.mplan;S.budgets=S.budgets||{};const f=S.budgets[d.fy]=S.budgets[d.fy]||{};if(+d.total)f._total=+d.total;else delete f._total;
+  planDraft=null;saveSettings();renderLedger();toast('편성금액을 저장했습니다')}
+function planDrop(){planDraft=null;renderLedger()}
+function planBar(){const b=document.getElementById('planBar');if(!b)return;const d=planDraft&&planDraft.dirty;b.className='savebar '+(d?'dirty':'ok');b.querySelector('span').textContent=d?'● 저장하지 않은 편성 입력이 있습니다':'✓ 편성금액 저장됨';const x=document.getElementById('planCancel');if(x)x.hidden=!d}
+function planGuard(next){if(!planDraft||!planDraft.dirty)return next();
+  openModal(`<h2>저장하지 않은 편성 입력</h2><p>입력한 월별 편성금액을 저장하지 않았습니다.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-m="x">계속 입력</button><button class="btn red" data-m="drop">저장 안 함</button><button class="btn pri" data-m="save">저장</button></div>`,
+    m=>{if(m==='save'){planSave();next()}else if(m==='drop'){planDraft=null;next()}})}
 const monUsed=(id,m)=>recsOf(id).filter(p=>{const d=pd(p.regDate);return d&&d.getMonth()+1===m}).reduce((s,p)=>s+(+p.contract||0),0);
 const nf=v=>v?Number(v).toLocaleString():'';
 function sumTotals(){const A=acctList(),sumB=A.reduce((s,a)=>s+budgetOf(a),0),tot=totalBudget()||sumB,tU=A.reduce((s,a)=>s+acctSum(a.id),0);return{A,sumB,tot,tU}}
@@ -1199,19 +1212,21 @@ function renderLedSum(){
   const {A,sumB,tot,tU}=sumTotals();
   const hw=P.filter(p=>p.acct&&!p.noHw&&p.completed).length,wait=P.filter(p=>p.acct&&!p.noHw&&!p.completed).length;
   const NI=(attrs,v)=>`<input class="bin" inputmode="numeric" ${attrs} value="${nf(v)}" placeholder="-">`;
-  $('#ledMain').innerHTML=`<div class="ledhead"><div><h2>${esc(fyLabel())} 공사 예산 집행 현황</h2><p class="hint"><b>편성</b> 줄은 직접 입력합니다(계정 편성금액·월별 편성). <b>집행</b> 줄은 각 계정의 집행 내역에서 자동으로 합산됩니다. 계정 이름을 누르면 집행 내역으로 갑니다.</p></div>
+  $('#ledMain').innerHTML=`<div class="ledhead"><div><h2>${esc(fyLabel())} 공사 예산 집행 현황</h2><p class="hint"><b>편성</b> 줄에 월별 편성금액을 넣으면 계정 편성금액이 자동으로 더해집니다([저장]을 눌러야 저장). <b>집행</b> 줄은 각 계정의 집행 내역에서 자동으로 합산됩니다. 계정 이름을 누르면 집행 내역으로 갑니다.</p></div>
     <div class="inl" style="flex-wrap:wrap"><label class="btn" style="cursor:pointer">엑셀에서 불러오기<input type="file" id="ledImp" accept=".xlsx" multiple hidden></label><button class="btn pri" id="ledExp">엑셀로 내보내기</button></div></div>
+  <div id="planBar" class="savebar"><span></span><span style="flex:1;font-weight:400" class="hint">월별 편성을 넣으면 계정 편성금액과 합계가 자동으로 더해집니다.</span><button class="btn" id="planCancel" hidden>되돌리기</button><button class="btn pri" id="planSave">저장</button></div>
   <div class="kpis" style="margin-bottom:14px">
-    <div class="kpi"><div class="l">전체 편성금액 <span class="hint">(통으로 입력)</span></div><input id="ledTotal" class="bin big" inputmode="numeric" value="${nf(totalBudget())}" placeholder="${sumB?nf(sumB)+' (계정 합계)':'금액 입력'}"><div class="s" id="ledSumB">${sumB?'계정별 합계 '+won(sumB):'계정별로 나눠 넣지 않아도 됩니다'}</div></div>
+    <div class="kpi"><div class="l">전체 편성금액 <span class="hint">(통으로 입력할 때만)</span></div><input id="ledTotal" class="bin big" inputmode="numeric" value="${nf(totalBudget())}" placeholder="${sumB?nf(sumB)+' (계정 합계)':'금액 입력'}"><div class="s" id="ledSumB">${sumB?'계정별 합계 '+won(sumB):'계정별로 나눠 넣지 않아도 됩니다'}</div></div>
     <div class="kpi"><div class="l">집행 합계</div><div class="v" style="font-size:22px" id="ledTU">${won(tU)||'0원'}</div><div class="s" id="ledTP">${tot?(tU/tot*100).toFixed(1)+'% 집행 · 잔여 '+won(tot-tU):''}</div></div>
     <div class="kpi" data-ledgo="hw"><div class="l"><span class="dot" style="background:var(--ok)"></span>하자관리 연동</div><div class="v">${hw}<span style="font-size:15px;color:var(--sub)">건</span></div><div class="s">준공일이 들어간 집행 건</div></div>
     <div class="kpi" data-acct="nodate" style="cursor:pointer"><div class="l"><span class="dot" style="background:var(--warn)"></span>준공일 미입력</div><div class="v">${wait}<span style="font-size:15px;color:var(--sub)">건</span></div><div class="s">입력하면 하자관리에 자동 등록</div></div></div>
   <div class="tblwrap"><table class="ltbl sum"><thead><tr><th>계정</th><th></th><th>편성금액</th><th>집행누계</th><th>집행율</th>${MONTHS.map(m=>`<th>${m}월</th>`).join('')}<th>잔여예산</th></tr></thead><tbody>
-  ${A.map(a=>{const u=acctSum(a.id),b=budgetOf(a),id=esc(a.id);return `<tr class="plr"><td class="nm click" data-acct="${id}" rowspan="2">${esc(a.name)} <span class="hint">›</span></td><td class="k">편성</td><td>${NI(`data-bud="${id}"`,b)}</td><td></td><td></td>${MONTHS.map(m=>`<td>${NI(`data-mp="${id}:${m}"`,mplanOf(a.id,m))}</td>`).join('')}<td data-rem="${id}" style="color:${b&&b-u<0?'var(--red)':'inherit'}">${b?(b-u).toLocaleString():''}</td></tr>
+  ${A.map(a=>{const u=acctSum(a.id),b=budgetOf(a),id=esc(a.id);return `<tr class="plr"><td class="nm click" data-acct="${id}" rowspan="2">${esc(a.name)} <span class="hint">›</span></td><td class="k">편성</td><td data-bsum="${id}" style="font-weight:700">${nf(b)||'-'}</td><td></td><td></td>${MONTHS.map(m=>`<td>${NI(`data-mp="${id}:${m}"`,mplanOf(a.id,m))}</td>`).join('')}<td data-rem="${id}" style="color:${b&&b-u<0?'var(--red)':'inherit'}">${b?(b-u).toLocaleString():''}</td></tr>
     <tr class="ex"><td class="k">집행</td><td></td><td>${u.toLocaleString()}</td><td data-pct="${id}">${b?(u/b*100).toFixed(1)+'%':''}</td>${MONTHS.map(m=>{const v=monUsed(a.id,m);return `<td class="${v?'':'z'}">${v?v.toLocaleString():'-'}</td>`}).join('')}<td></td></tr>`}).join('')}
-  <tr class="tot plr"><td rowspan="2">합계</td><td class="k">편성</td><td id="tB">${nf(tot)}</td><td></td><td></td>${MONTHS.map(m=>`<td data-tm="${m}">${nf(A.reduce((s,a)=>s+mplanOf(a.id,m),0))||'-'}</td>`).join('')}<td id="tR">${tot?(tot-tU).toLocaleString():''}</td></tr>
-  <tr class="tot"><td class="k">집행</td><td></td><td>${tU.toLocaleString()}</td><td id="tP">${tot?(tU/tot*100).toFixed(1)+'%':''}</td>${MONTHS.map(m=>{const v=A.reduce((s,a)=>s+monUsed(a.id,m),0);return `<td>${v?v.toLocaleString():'-'}</td>`}).join('')}<td></td></tr></tbody></table></div>`}
+  <tr class="tot plr"><td rowspan="2">합계</td><td class="k">편성</td><td id="tB">${nf(tot)}</td><td></td><td></td>${MONTHS.map(m=>`<td data-tm="${m}" style="font-weight:700">${nf(A.reduce((s,a)=>s+mplanOf(a.id,m),0))||'-'}</td>`).join('')}<td id="tR">${tot?(tot-tU).toLocaleString():''}</td></tr>
+  <tr class="tot"><td class="k">집행</td><td></td><td>${tU.toLocaleString()}</td><td id="tP">${tot?(tU/tot*100).toFixed(1)+'%':''}</td>${MONTHS.map(m=>{const v=A.reduce((s,a)=>s+monUsed(a.id,m),0);return `<td>${v?v.toLocaleString():'-'}</td>`}).join('')}<td></td></tr></tbody></table></div>`;planBar()}
 function sumRecalc(){const {A,sumB,tot,tU}=sumTotals();
+  A.forEach(a=>{const bs=document.querySelector(`[data-bsum="${a.id}"]`);if(bs)bs.textContent=nf(budgetOf(a))||'-'});
   A.forEach(a=>{const b=budgetOf(a),u=acctSum(a.id),r=document.querySelector(`[data-rem="${a.id}"]`),pc=document.querySelector(`[data-pct="${a.id}"]`);if(r){r.textContent=b?(b-u).toLocaleString():'';r.style.color=b&&b-u<0?'var(--red)':''}if(pc)pc.textContent=b?(u/b*100).toFixed(1)+'%':''});
   MONTHS.forEach(m=>{const c=document.querySelector(`[data-tm="${m}"]`);if(c)c.textContent=nf(A.reduce((s,a)=>s+mplanOf(a.id,m),0))||'-'});
   const set=(id,t)=>{const e=$('#'+id);if(e)e.textContent=t};set('tB',nf(tot));set('tR',tot?(tot-tU).toLocaleString():'');set('tP',tot?(tU/tot*100).toFixed(1)+'%':'');
@@ -1235,7 +1250,7 @@ function renderLedAcct(){
       <td><button class="x" data-ldel="${id}" title="이 행 삭제">×</button></td></tr>`}).join('');
   $('#ledMain').innerHTML=`<div class="ledhead"><div><h2>[ ${esc(a.name)} 사용현황 ]</h2><p class="hint">공사기간·준공일을 넣으면 <b>하자관리부와 달력에 자동 등록</b>됩니다. 하자관리가 필요 없는 건(청소·측정·구매 등)은 ⊘로 제외하세요.</p></div>
     <div class="inl" style="flex-wrap:wrap"><button class="btn pri" id="ledAdd">＋ 집행 추가</button><button class="btn" id="ledExp">엑셀로 내보내기</button></div></div>
-  <div class="ledsum"><div><span class="hint">편성금액</span><input id="ledBudget" class="in num" value="${b?b.toLocaleString():''}" inputmode="numeric" placeholder="0" ${RO?'disabled':''}></div>
+  <div class="ledsum"><div><span class="hint">편성금액 <span style="font-weight:400">(월별 편성 합계)</span></span><b style="display:block;font-size:17px">${won(b)||'-'}</b><a class="hint" data-acct="sum" style="cursor:pointer;text-decoration:underline">전체 요약에서 월별 편성 입력 ›</a></div>
     <div><span class="hint">집행누계</span><b id="ledUsed">${won(u)||'0원'}</b></div><div><span class="hint">잔여예산</span><b id="ledRem" style="color:${b-u<0?'var(--red)':'inherit'}">${b?won(b-u)||'0원':'-'}</b></div>
     <div style="flex:1;min-width:140px"><span class="hint" id="ledPct">${b?(u/b*100).toFixed(1)+'% 집행':'편성금액을 넣으면 집행율이 계산됩니다'}</span><div class="prog"><i id="ledBar" style="width:${b?Math.min(100,u/b*100):0}%"></i></div></div>
     <input id="ledQ" class="in" placeholder="내용·업체 검색" value="${esc(ledQ)}" style="max-width:200px"></div>
@@ -1320,7 +1335,9 @@ function newLedRec(acct){const R=recsOf(acct);
     address:'',phone:'',inspector:S.defInspector||'',confirmer:S.defConfirmer,done:{},docs:[],struct:[]}}
 /* 이벤트 */
 $('#ledView').addEventListener('click',e=>{const t=e.target;
-  const ac=t.closest('[data-acct]');if(ac&&!t.closest('input')){ledAcct=ac.dataset.acct;ledQ='';renderLedger();$('#ledMain').scrollTop=0;return}
+  if(t.id==='planSave'){planSave();return}
+  if(t.id==='planCancel'){planDrop();return}
+  const ac=t.closest('[data-acct]');if(ac&&!t.closest('input')){planGuard(()=>{ledAcct=ac.dataset.acct;ledQ='';renderLedger();$('#ledMain').scrollTop=0});return}
   if(t.closest('[data-ledgo]')){goTab('book');return}
   if(t.id==='ledExp'){ledExport();return}
   if(RO)return;
@@ -1333,10 +1350,9 @@ $('#ledView').addEventListener('click',e=>{const t=e.target;
 $('#ledView').addEventListener('input',e=>{const t=e.target;
   if(t.id==='ledQ'){ledQ=t.value;clearTimeout(ledFilter.t);ledFilter.t=setTimeout(ledFilter,120);return}
   if(t.classList.contains('bin')){const v=num(t.value),pos=t.value.length-t.selectionStart;t.value=nf(v);try{const q=Math.max(0,t.value.length-pos);t.setSelectionRange(q,q)}catch(e){}
-    if(t.id==='ledTotal'){S.budgets=S.budgets||{};const f=S.budgets[FY()]=S.budgets[FY()]||{};if(v)f._total=v;else delete f._total}
-    else if(t.dataset.bud){setBudget(acctOf(t.dataset.bud),v)}
+    if(t.id==='ledTotal'){const d=ensureDraft();d.total=v;d.dirty=true;planBar()}
     else if(t.dataset.mp){const [id,m]=t.dataset.mp.split(':');setMplan(id,+m,v)}
-    saveSettings();clearTimeout(sumRecalc.t);sumRecalc.t=setTimeout(sumRecalc,150);return}
+    clearTimeout(sumRecalc.t);sumRecalc.t=setTimeout(sumRecalc,150);return}
   if(t.id==='ledBudget'){const a=acctOf(ledAcct);setBudget(a,num(t.value));saveSettings();ledRecalc();return}
   const id=t.dataset.lid;if(!id)return;const p=P.find(x=>x.id===id);if(!p)return;const f=t.dataset.lf;
   if(f==='contract'){p.contract=num(t.value);recompute(p);saveP(p);clearTimeout(ledRecalc.t);ledRecalc.t=setTimeout(ledRecalc,200);return}
@@ -1348,7 +1364,7 @@ $('#ledView').addEventListener('input',e=>{const t=e.target;
 $('#ledView').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.lf==='contract'){const p=P.find(x=>x.id===t.dataset.lid);t.value=p.contract?Number(p.contract).toLocaleString():''}
   if(t.id==='ledBudget'){const a=acctOf(ledAcct),b=budgetOf(a);t.value=b?b.toLocaleString():''}
-  if(t.id==='ledFY'){ledFY=+t.value;renderLedger();return}
+  if(t.id==='ledFY'){const v=+t.value;planGuard(()=>{ledFY=v;renderLedger()});if(planDraft&&planDraft.dirty)t.value=FY();return}
   if(t.dataset.lf==='completed'&&!t.value){const p=P.find(x=>x.id===t.dataset.lid);p.completedManual=false;recompute(p);t.value=p.completed||'';t.classList.remove('man');saveP(p)}
   if(t.id==='ledIns'){ledIns=t.value;renderLedNodate();return}
   if(t.id==='ledImp'){const fs=[...t.files];t.value='';(async()=>{for(const f of fs)await ledImport(f)})()}});
