@@ -299,6 +299,7 @@ body.ro .chip input{pointer-events:none}
 .pchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .pchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--sub);cursor:pointer}
 .pchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.miss{margin-top:4px;font-size:11.5px;color:#b42318;background:#fef3f2;border:1px solid #fecdca;border-radius:6px;padding:2px 7px;display:inline-block;line-height:1.5}
 .gchip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:8px;padding:2px 4px 2px 2px;background:#fff}
 .gchip input{width:6.5em;border:0;padding:4px 6px}
 .ndlink{color:var(--warn);font-weight:700;cursor:pointer;text-decoration:underline}
@@ -446,7 +447,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1318';
+const APPVER='2026.12.04-1323';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -812,8 +813,8 @@ function filtered(){
   const q=$('#q').value.trim(),ins=$('#fIns').value,st=$('#fSt').value;
   let okP=p=>(!q||(p.name||'').includes(q))&&(!ins||p.inspector===ins);
   if(tab==='proj')return P.filter(p=>{if(!okP(p))return false;const k=status(p).k;return st==='all'||(st==='main'?['plan','work','warr'].includes(k):k===st)}).sort((a,b)=>{const o={work:0,plan:1,warr:2,end:3,nohw:4,none:5};return o[status(a).k]-o[status(b).k]||(b.completed||b.startDate||'').localeCompare(a.completed||a.startDate||'')});
-  const fy=tab==='book'?$('#fYr').value:'';if(fy){const o=okP;okP=p=>o(p)&&String(fyOf(p.completed))===fy}
-  if(tab==='book'&&(st==='hwall'||st==='hwend'))return P.filter(p=>okP(p)&&p.completed&&!p.noHw&&(st==='hwend'||status(p).k!=='end')).sort((a,b)=>(a.inspector||'힣').localeCompare(b.inspector||'힣')||(b.completed||'').localeCompare(a.completed||''));
+  const fy=tab==='book'?$('#fYr').value:'';if(fy){const o=okP;okP=p=>o(p)&&String(p.completed?fyOf(p.completed):recFY(p))===fy}
+  if(tab==='book'&&(st==='hwall'||st==='hwend'))return P.filter(p=>okP(p)&&!p.noHw&&(p.completed||p.acct&&p.inspector)&&(st==='hwend'||status(p).k!=='end')).sort((a,b)=>(a.inspector||'힣').localeCompare(b.inspector||'힣')||(!!a.completed-!!b.completed)||(b.completed||'').localeCompare(a.completed||''));
   if(tab==='book')return dueList(curB).filter(p=>okP(p)).sort((a,b)=>(a.inspector||'힣').localeCompare(b.inspector||'힣')||(a.completed||'').localeCompare(b.completed||''));
   const y=String(new Date().getFullYear());
   return C.filter(c=>{const p=certProj(c);if(q&&!((p.name||'')+c.rows.map(r=>r.part+r.detail).join('')).includes(q))return false;if(ins&&c.inspector!==ins)return false;if(st==='y'&&!(c.date||'').startsWith(y))return false;if(st==='open'&&c.fixDate)return false;return true}).sort((a,b)=>(b.date||'').localeCompare(a.date||''))}
@@ -829,7 +830,7 @@ function renderList(){
   $('#fIns').innerHTML='<option value="">담당자 전체</option>'+names.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
   const L=filtered(),pk=picked[tab]||new Set();
   $('#bNew').hidden=tab==='book';$('#bNew').textContent=tab==='cert'?'+ 새 완료확인서 작성':'+ 새 공사 등록';
-  {const y=$('#fYr'),v=y.value;y.hidden=tab!=='book';if(tab==='book'){const ys=[...new Set(P.filter(p=>p.completed).map(p=>fyOf(p.completed)))].sort((a,b)=>b-a);y.innerHTML='<option value="">전체 연도</option>'+ys.map(x=>`<option value="${x}" ${String(x)===v?'selected':''}>${x} 회계연도 준공 (${x}.3~${x+1}.2)</option>`).join('')}}
+  {const y=$('#fYr'),v=y.value;y.hidden=tab!=='book';if(tab==='book'){const ys=[...new Set(P.filter(p=>p.completed||p.acct&&p.inspector).map(p=>p.completed?fyOf(p.completed):recFY(p)))].sort((a,b)=>b-a);y.innerHTML='<option value="">전체 연도</option>'+ys.map(x=>`<option value="${x}" ${String(x)===v?'selected':''}>${x} 회계연도 준공 (${x}.3~${x+1}.2)</option>`).join('')}}
   const cb=x=>`<input type="checkbox" class="chk" data-pick="${esc(x.id)}" ${pk.has(x.id)?'checked':''} title="일괄 출력 선택">`;
   const dotc=n=>`<span class="dot" style="background:${colorOf(n)}"></span>`;
   let h='';
@@ -840,7 +841,7 @@ function renderList(){
   else if(tab==='book'){let last=null;
     h=L.map(p=>{const c=calc(p);let g='';if(p.inspector!==last){last=p.inspector;const mine=L.filter(x=>x.inspector===last);g=`<div class="ghead">${dotc(last)}${esc(last||'담당자 미지정')} <span style="font-weight:400">${mine.length}건</span></div>`}
       return g+`<div class="item ${p.id===sel?'on':''}" data-id="${esc(p.id)}">${cb(p)}<div class="nm">${esc(p.name)}</div>
-      <div class="mt">${c.due?`<span class="pill p-round">${c.round}회차</span><span class="pill ${c.kind==='만료'?'p-exp':'p-reg'}">${c.kind}</span>`:`<span class="pill p-end">${status(p).k==='end'?'하자만료':'이번 달 대상 아님'}</span>`}${c.bad?'<span class="pill p-exp">하자있음</span>':''}<span>준공 ${dot(p.completed)}</span></div></div>`}).join('')}
+      <div class="mt">${c.due?`<span class="pill p-round">${c.round}회차</span><span class="pill ${c.kind==='만료'?'p-exp':'p-reg'}">${c.kind}</span>`:`<span class="pill p-end">${!p.completed?'준공일 미입력':status(p).k==='end'?'하자만료':'이번 달 대상 아님'}</span>`}${c.bad?'<span class="pill p-exp">하자있음</span>':''}${p.completed?`<span>준공 ${dot(p.completed)}</span>`:''}</div>${(m=>m.length?`<div class="miss">⚠ 미입력: ${m.map(esc).join(' · ')}</div>`:'')(missingOf(p))}</div>`}).join('')}
   else h=L.map(c=>{const p=certProj(c),np=c.rows.reduce((a,r)=>a+(r.photos||[]).length,0);
     return `<div class="item ${c.id===selC?'on':''}" data-id="${esc(c.id)}">${cb(c)}<div class="nm">${esc(p.name||'(공사 미선택)')}</div>
     <div class="mt"><span>${esc(dot(c.date)||'검사일 미입력')}</span><span>${esc(c.rows.map(r=>r.part).filter(Boolean).join(', ')||'부위 미입력')}</span><span>사진 ${np}</span>${c.fixDate?'':'<span class="pill p-exp">처리 전</span>'}<span class="inl" style="gap:4px">${dotc(c.inspector)}${esc(c.inspector||'')}</span></div></div>`}).join('');
@@ -946,7 +947,7 @@ function goTab(t,o={}){
   if(tab==='led'&&t!=='led'&&typeof planDraft!=='undefined'&&planDraft&&planDraft.dirty){planGuard(()=>goTab(t,o));return}
   if(tab==='cert'&&t!=='cert'&&curC()&&certDraft.has(selC)){certGuard(()=>goTab(t,o));return}
   if(t==='proj'){const p=o.st==='all'&&P.find(x=>x.id===sel);
-    if(p&&p.acct&&(!p.completed||p.noHw)){ledAcct=p.acct;ledQ='';goTab('led');const r=document.querySelector(`[data-row="${p.id}"]`);if(r){r.scrollIntoView({block:'center'});r.classList.add('flash')}return}
+    if(p&&p.acct&&(p.noHw||(!p.completed&&!p.inspector))){ledAcct=p.acct;ledQ='';goTab('led');const r=document.querySelector(`[data-row="${p.id}"]`);if(r){r.scrollIntoView({block:'center'});r.classList.add('flash')}return}
     t='book';o=Object.assign({},o,{st:'hwall'})}
   tab=t;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));
   $('#home').hidden=t!=='home';$('#ledView').hidden=t!=='led';$('#work').hidden=t==='home'||t==='led';
@@ -1196,7 +1197,8 @@ const normName=s=>String(s||'').replace(/\s+/g,'').replace(/(시행)?(승인|보
 function hwState(p){if(p.noHw)return 'off';const st=status(p);return p.completed?(st.k==='end'?'end':'on'):'wait'}
 function hwCell(p){const s=hwState(p),we=warr(p).we;
   if(s==='off')return `<button class="hwb off" data-hw="${esc(p.id)}" title="클릭하면 다시 하자관리 대상으로">하자 제외</button>`;
-  if(s==='wait')return `<span class="hwb wait" title="준공일을 넣으면 하자관리부에 자동 등록됩니다">준공일 입력 시 자동</span><button class="x" data-hw="${esc(p.id)}" title="하자관리 대상에서 제외 (청소·측정·구매 등)">⊘</button>`;
+  if(s==='wait'&&p.inspector)return `<button class="hwb warr" data-hwgo="${esc(p.id)}" title="하자관리에 등록됨 · 준공일을 넣으면 검사 회차가 계산됩니다">하자관리 (준공일 미입력)</button><button class="x" data-hw="${esc(p.id)}" title="하자관리 대상에서 제외 (청소·측정·구매 등)">⊘</button>`;
+  if(s==='wait')return `<span class="hwb wait" title="담당자를 지정하거나 준공일을 넣으면 하자관리로 넘어갑니다">담당 지정 시 자동</span><button class="x" data-hw="${esc(p.id)}" title="하자관리 대상에서 제외 (청소·측정·구매 등)">⊘</button>`;
   return `<button class="hwb ${s}" data-hwgo="${esc(p.id)}" title="하자 상세 보기">${s==='end'?'하자만료':'하자관리'} ~${esc(dot(iso(we)).slice(2))}</button><button class="x" data-hw="${esc(p.id)}" title="하자관리 대상에서 제외">⊘</button>`}
 function renderLedger(){
   const A=acctList();
@@ -1305,8 +1307,8 @@ function ledAddForm(acct){
   <div class="sec" id="laF">
     <div class="g2"><div class="f"><label>계정 *</label><select id="la_acct" class="in"><option value="">- 계정 선택 -</option>${A.map(a=>`<option value="${esc(a.id)}" ${a.id===acct?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
       <div class="f"><label>담당자 *</label><select id="la_ins" class="in"><option value="">- 선택 -</option>${L.map(n=>`<option ${n===mine?'selected':''}>${esc(n)}</option>`).join('')}</select></div></div>
-    <div class="g3"><div class="f"><label>날짜</label><input id="la_date" class="in" type="date" value="${FY()===curFY()?today():FY()+'-03-01'}"></div>
-      <div class="f"><label>구분</label><select id="la_kind" class="in">${['품의','품의서','발주','전도','공사'].map(k=>`<option>${k}</option>`).join('')}</select></div>
+    <div class="g2"><div class="f"><label>날짜</label><input id="la_date" class="in" type="date" value="${FY()===curFY()?today():FY()+'-03-01'}"></div>
+
       <div class="f"><label>집행금액 (원) *</label><input id="la_amt" class="in num" inputmode="numeric" placeholder="0"></div></div>
     <div class="f"><label>내용 (공사명) *</label><input id="la_name" class="in" placeholder="예: 3층 병동 천장 보수공사"></div>
     <div class="g2"><div class="f"><label>업체</label><input id="la_ven" class="in"></div><div class="f" id="la_gongF"><label>공종</label>${gongSel({},'id="la_gong" class="in"')}</div></div>
@@ -1320,7 +1322,7 @@ function ledAddForm(acct){
     if(!v('la_acct'))need.push('계정');if(!v('la_ins'))need.push('담당자');if(!v('la_name'))need.push('내용');if(!num(v('la_amt')))need.push('집행금액');
     if(need.length){toast(need.join(', ')+'을(를) 넣어 주세요');return false}
     if(v('la_s')&&v('la_e')&&v('la_e')<v('la_s')){toast('공사 종료일이 시작일보다 앞섭니다');return false}
-    const p=Object.assign(newLedRec(v('la_acct')),{regDate:v('la_date'),kind:v('la_kind'),name:v('la_name'),contract:num(v('la_amt')),contractor:v('la_ven'),gong:v('la_gong'),
+    const p=Object.assign(newLedRec(v('la_acct')),{regDate:v('la_date'),kind:'품의',name:v('la_name'),contract:num(v('la_amt')),contractor:v('la_ven'),gong:v('la_gong'),
       inspector:v('la_ins'),bondRate:v('la_rate')===''?'':+v('la_rate'),wMonths:+v('la_mon')||0,startDate:v('la_s'),endDate:v('la_e'),note:v('la_note'),noHw:$('#la_nohw').checked});
     if(v('la_c')){p.completed=v('la_c');p.completedManual=true}
     recompute(p);P.push(p);saveP(p);ledAcct=p.acct;ledQ='';ledFY=recFY(p);
@@ -1374,6 +1376,7 @@ $('#ledView').addEventListener('input',e=>{const t=e.target;
   if(f==='completed'){p.completedManual=!!t.value;p.completed=t.value||p.endDate||'';t.classList.toggle('man',!!t.value)}
   else p[f]=t.value;
   recompute(p);saveP(p);
+  if(f==='inspector'){document.querySelector(`[data-hwcell="${id}"]`).innerHTML=hwCell(p);if(t.value&&!p.noHw)toast(`${t.value} 담당 · 하자관리로 넘어갔습니다`)}
   if(f==='endDate'||f==='startDate'||f==='completed'){const c=document.querySelector(`[data-lid="${id}"][data-lf="completed"]`);if(c&&f!=='completed')c.value=p.completed||'';document.querySelector(`[data-hwcell="${id}"]`).innerHTML=hwCell(p)}});
 $('#ledView').addEventListener('change',e=>{const t=e.target;
   if(t.dataset.lf==='contract'){const p=P.find(x=>x.id===t.dataset.lid);t.value=p.contract?Number(p.contract).toLocaleString():''}
@@ -1625,6 +1628,9 @@ document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!t.closest
     const ii=document.querySelector(`#catEd [data-cren="${k}:${i}"]`);if(ii&&t.tagName==='INPUT')ii.focus()}});
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.cren)return;const[k,i]=t.dataset.cren.split(':');if(k==='t')catD[+i].trade=t.value;else if(k==='g')catD[catT].groups[+i].name=t.value;else catD[catT].groups[catG].items[+i]=t.value;catDirty=true;const st=$('#catSt');if(st)st.innerHTML='<b style="color:#b54708">● 저장하지 않은 변경이 있습니다</b>'});
 document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.dataset&&t.dataset.cnew){e.preventDefault();const b=document.querySelector(`#catEd [data-cadd="${t.dataset.cnew}"]`);b&&b.click()}});
+/* 하자관리부 양식에 들어가야 하는데 비어 있는 칸 */
+function missingOf(p){const m=[];if(!p.completed)m.push('준공일');if(!(+p.contract))m.push('계약금액');if(!p.contractor)m.push('계약상대자');if(!p.address)m.push('주소');if(!p.phone)m.push('연락처');
+  if(!(p.struct||[]).some(t=>t.trade&&t.groups.length))m.push('검사분야');if(!p.inspector)m.push('담당자');if(!(p.confirmer||S.defConfirmer))m.push('확인자');return m}
 const CONFIG=/*__CONFIG__*/{"repo":"","enc":null,"team":"건국대학교병원 건축시설팀"}/*__END__*/;
 const TEAMDIR=CONFIG.team,LSK='hajabosu.gh',FIXK='konkuk-bldg-hajabosu-2026',SSK='hajabosu.unlock';let curPw=null;
 const withCfg=(html,c)=>html.replace(/\/\*__CONFIG__\*\/[\s\S]*?\/\*__END__\*\//,'/*__CONFIG__*/'+JSON.stringify(c)+'/*__END__*/');
