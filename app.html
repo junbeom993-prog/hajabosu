@@ -289,6 +289,16 @@ body.ro .chip input{pointer-events:none}
 .savebar .btn{min-width:90px}
 .rov{display:grid;gap:4px;background:#f6f8fb;border:1px solid var(--line2);border-radius:8px;padding:10px 12px;font-size:13px}
 .rov span{color:var(--sub);display:inline-block;min-width:110px}
+.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ccol{border:1px solid var(--line2);border-radius:10px;padding:8px;background:#fafbfc;min-height:120px}
+.cch{font-size:12px;font-weight:700;color:var(--sub);margin-bottom:6px}
+.crow{display:flex;align-items:center;gap:2px;border-radius:7px;padding:2px;margin-bottom:3px;cursor:pointer}
+.crow input{border:1px solid transparent;background:transparent;padding:5px 7px;font-size:13px}
+.crow.on{background:#e8f1fb}.crow.on input{font-weight:700;color:var(--acc)}
+.tblk{border:1px solid #cdd6ea;border-radius:10px;padding:10px;margin-bottom:10px}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--sub);cursor:pointer}
+.pchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .gchip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:8px;padding:2px 4px 2px 2px;background:#fff}
 .gchip input{width:6.5em;border:0;padding:4px 6px}
 .ndlink{color:var(--warn);font-weight:700;cursor:pointer;text-decoration:underline}
@@ -436,7 +446,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 {
 const SRC='<!doctype html>\n'+document.documentElement.outerHTML;
-const APPVER='2026.12.04-1136';
+const APPVER='2026.12.04-1143';
 const COLW=[11.25,16.125,20.625,7.875,32.75,32.75,11,5.25,5.25,8.875];
 const COLW2=[11.25,19.375,9.375,29.875,35.75,13,15.5];
 const PALETTE=['#2f6fdf','#e8590c','#2b8a3e','#c2255c','#7048e8','#0c8599','#b08900','#5c7cfa','#d9480f','#495057'];
@@ -878,20 +888,17 @@ function renderEdBook(){
     ${F('contractor','계약상대자',p.contractor)}
     <div class="g2">${F('address','주소',p.address)}${F('phone','연락처',p.phone)}</div>
     <div class="f"><label>메모 (양식에 출력되지 않음)</label><textarea data-k="memo" rows="2">${esc(p.memo||'')}</textarea></div></div>`;
+  const cats=catalogFull(),blocks=(p.struct&&p.struct.length)?p.struct:[{trade:'',groups:[]}];
   const structSec=`<div class="sec"><h2>검사분야 <select id="tplSel" class="in" style="width:auto;max-width:260px;padding:3px 6px;font-weight:400">${tplOptions()}</select></h2>
-    <div class="hint" style="margin-bottom:8px">공종·분야·항목을 직접 추가/삭제하고 이름도 바꿀 수 있습니다. 항목을 체크하면 양식에 'O'와 '없음'이 자동으로 들어갑니다.</div>
-    ${(p.struct||[]).map((t,ti)=>`<div style="border:1px solid #cdd6ea;border-radius:8px;padding:8px;margin-bottom:10px">
-      <div class="inl" style="margin-bottom:6px"><b style="font-size:12px;color:var(--sub);white-space:nowrap">공종</b><input class="in" data-tn="${ti}" value="${esc(t.trade)}" placeholder="예: 건축, 전기, 소방" style="font-weight:600"><button class="x" data-deltrade="${ti}" title="공종 삭제">×</button></div>
-      ${t.groups.map((g,gi)=>`<div class="grp" style="margin-left:6px"><div class="inl"><b style="font-size:12px;color:var(--sub);white-space:nowrap">분야</b><input class="in" data-gn="${ti}:${gi}" value="${esc(g.name)}" placeholder="분야명" style="padding:3px 6px;color:var(--acc);font-weight:600"><button class="x" data-delgrp="${ti}:${gi}" title="분야 삭제">×</button></div>
-        <div style="margin:5px 0 0 8px">${g.items.map((i,ii)=>{const k=ti+':'+gi+':'+ii;return `
-        <div class="it ${i.c?'on':''}"><div class="hd"><input type="checkbox" data-chk="${k}" ${i.c?'checked':''} title="해당 여부"><input data-in="${k}" value="${esc(i.name)}" style="flex:1;border:0;background:transparent;padding:2px" title="항목 이름 (클릭해서 수정)"><button class="x" data-delit="${k}" title="항목 삭제">×</button></div>
-        ${i.c?`<div class="bd">${[['content','하자발생내용'],['action','처리사항'],['date','처리일자 (예: 2026.11.01.)'],['note','비고']].map(([f,l])=>`<input data-ck="${k}" data-f="${f}" placeholder="${l}" title="${l}" value="${esc(i.c[f]||'')}">`).join('')}</div>`:''}</div>`}).join('')}
-        <div class="add"><input placeholder="항목 추가" data-addi="${ti}:${gi}"><button data-addib="${ti}:${gi}">추가</button></div></div></div>`).join('')}
-      <div class="add" style="margin-left:6px"><input placeholder="분야 추가" data-addg="${ti}"><button data-addgb="${ti}">분야 추가</button></div></div>`).join('')}
-    <div class="add"><input list="tradeSug" placeholder="공종 추가 (예: 건축, 전기, 소방)" id="newTrade"><button id="bAddTrade">공종 추가</button></div>
-    <datalist id="tradeSug">${[...new Set([...S.catalog.map(t=>t.trade),'건축','전기','소방','기계설비','통신','승강기','조경','토목'])].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
-    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="bSaveTpl" style="font-size:12px">💾 지금 입력한 내용을 내 템플릿으로 저장</button><button class="btn" id="bTplMgr" style="font-size:12px">템플릿 관리</button></div></div>`;
-  const fsz=n=>n>1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB';
+    <div class="hint" style="margin-bottom:8px"><b>공종</b>을 고르고 <b>분야</b>를 누르면 항목이 자동으로 들어갑니다. 해당 항목만 체크하세요. 공종·분야·항목 목록은 [설정 → 공종 · 분야 · 항목]에서 관리합니다.</div>
+    ${blocks.map((t,ti)=>{const cat=cats.find(c=>c.trade===t.trade),parts=[...(cat?cat.groups.map(g=>g.name):[]),...t.groups.map(g=>g.name).filter(n=>!cat||!cat.groups.some(g=>g.name===n))];
+      return `<div class="tblk"><div class="inl" style="margin-bottom:8px"><b style="font-size:12px;color:var(--sub);white-space:nowrap">공종</b><select class="in" data-trsel="${ti}" style="font-weight:700"><option value="">— 공종 선택 —</option>${[...new Set([...cats.map(c=>c.trade),t.trade].filter(Boolean))].map(n=>`<option ${n===t.trade?'selected':''}>${esc(n)}</option>`).join('')}</select>${blocks.length>1?`<button class="btn" data-deltr="${ti}" style="font-size:12px;padding:4px 8px">이 공종 빼기</button>`:''}</div>
+        ${t.trade?`<div class="pchips"><b style="font-size:12px;color:var(--sub);margin-right:4px">분야</b>${parts.length?parts.map(n=>`<button class="pchip ${t.groups.some(g=>g.name===n)?'on':''}" data-part="${ti}|${esc(n)}">${esc(n)}</button>`).join(''):'<span class="hint">이 공종에 분야가 없습니다. [설정]에서 추가하세요.</span>'}</div>`:''}
+        ${t.groups.map((g,gi)=>`<div class="grp" style="margin:8px 0 0 4px"><div style="font-size:12.5px;font-weight:700;color:var(--acc);margin-bottom:4px">${esc(g.name)}</div>${g.items.map((it,ii)=>{const k=ti+':'+gi+':'+ii;return `
+          <div class="it ${it.c?'on':''}"><div class="hd"><label class="inl" style="flex:1;cursor:pointer;gap:8px"><input type="checkbox" data-chk="${k}" ${it.c?'checked':''}><span>${esc(it.name)}</span></label></div>
+          ${it.c?`<div class="bd">${[['content','하자발생내용'],['action','처리사항'],['date','처리일자 (예: 2026.11.01.)'],['note','비고']].map(([f,l])=>`<input data-ck="${k}" data-f="${f}" placeholder="${l}" title="${l}" value="${esc(it.c[f]||'')}">`).join('')}</div>`:''}</div>`}).join('')||'<div class="hint">항목이 없습니다. [설정]에서 이 분야의 항목을 추가하세요.</div>'}</div>`).join('')}</div>`}).join('')}
+    ${p.struct&&p.struct.length&&p.struct[p.struct.length-1].trade?'<button class="btn" id="bAddTrBlk" style="font-size:12px">＋ 다른 공종도 추가</button>':''}
+    <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="bSaveTpl" style="font-size:12px">💾 지금 입력한 내용을 내 템플릿으로 저장</button><button class="btn" id="bTplMgr" style="font-size:12px">템플릿 관리</button></div></div>`;
   const btns=`<div class="sec" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" id="bMkCert">이 공사로 완료확인서 작성</button>${p.acct?`<button class="btn" data-goled="${esc(p.acct)}">예산 집행에서 보기</button>`:''}<button class="btn" id="bDup">이 공사 복제</button><button class="btn red" id="bDel">공사 삭제</button></div>`;
   ed.innerHTML=`<datalist id="staff">${staffList().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`+(tab==='book'?batchSec+structSec+infoSec:infoSec+structSec+(s.k==='warr'||s.k==='end'?batchSec:''))+btns}
 
@@ -974,7 +981,7 @@ $('#bNew').onclick=()=>{
 function starterStruct(ins){
   const mine=P.filter(x=>x.inspector&&x.inspector===ins&&x.struct&&x.struct.length).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
   if(mine)return mine.struct.map(t=>({trade:t.trade,groups:t.groups.map(g=>({name:g.name,items:g.items.map(i=>({name:i.name,c:null}))}))}));
-  return S.catalog[0]?[fromTpl(S.catalog[0])]:[]}
+  return []}
 function newCert(pid){const p=P.find(x=>x.id===pid);
   const c={id:uid('c'),projectId:pid||'',date:today(),inspector:(p&&p.inspector)||S.defInspector,rows:[{part:'',detail:'',action:'',photos:[]}],opinion:'',occurDate:'',fixDate:''};
   if(p)c.snap=snap(p);C.push(c);selC=c.id;saveC(c);goTab('cert')}
@@ -999,6 +1006,8 @@ ed.addEventListener('change',e=>{const t=e.target;
     if(t.name==='wm'){p.wManual=t.value==='m';if(p.wManual){const w=warr(Object.assign({},p,{wManual:false}));if(!p.wStart&&w.ws)p.wStart=iso(w.ws);if(!p.wEnd&&w.we)p.wEnd=iso(w.we)}saveP(p);all();return}
     if(t.id==='cManual'){p.completedManual=t.checked;recompute(p);saveP(p);all();return}
     if(t.id==='bManual'){p.bondManual=t.checked;recompute(p);saveP(p);all();return}
+    if(t.dataset.trsel!==undefined){const ti=+t.dataset.trsel;p.struct=p.struct||[];if(!p.struct[ti])p.struct[ti]={trade:'',groups:[]};p.struct[ti].trade=t.value;p.struct[ti].groups=[];
+      const cat=catalogFull().find(c=>c.trade===t.value);if(cat&&cat.groups.length===1)p.struct[ti].groups=[{name:cat.groups[0].name,items:cat.groups[0].items.map(n=>({name:n,c:null}))}];saveP(p);all();return}
     if(t.dataset.chk){itemAt(p,t.dataset.chk).c=t.checked?{content:'없음',action:'',date:'',note:''}:null;saveP(p);all();return}
     if(t.id==='bAddFile'){(async()=>{for(const f of t.files){try{const d=await saveDoc(f);(p.docs=p.docs||[]).push(d)}catch(e){toast('저장 실패: '+e.message)}}saveP(p);all();toast('파일을 첨부했습니다')})();return}
     if(t.id==='tplSel'&&t.value!==''){const v=t.value;
@@ -1016,6 +1025,12 @@ ed.addEventListener('click',e=>{const t=e.target;
     if(t.dataset.addib){const n=val();if(!n)return;const[ti,gi]=t.dataset.addib.split(':').map(Number);p.struct[ti].groups[gi].items.push({name:n,c:null});saveP(p);all();focusAdd('[data-addi="'+t.dataset.addib+'"]')}
     if(t.dataset.addgb){const n=val();if(!n)return;const ti=+t.dataset.addgb;p.struct[ti].groups.push({name:n,items:[]});saveP(p);all();focusAdd('[data-addi="'+ti+':'+(p.struct[ti].groups.length-1)+'"]')}
     if(t.id==='bAddTrade'){const n=val();if(!n)return;const tpl=S.catalog.find(x=>x.trade===n);p.struct.push(tpl?fromTpl(tpl):{trade:n,groups:[]});saveP(p);all();if(!tpl)focusAdd('[data-addg="'+(p.struct.length-1)+'"]')}
+    if(t.dataset.part){const k=t.dataset.part.indexOf('|'),ti=+t.dataset.part.slice(0,k),nm=t.dataset.part.slice(k+1),blk=p.struct[ti];if(!blk)return;const gi=blk.groups.findIndex(g=>g.name===nm);
+      if(gi>=0){const go=()=>{blk.groups.splice(gi,1);saveP(p);all()};blk.groups[gi].items.some(i=>i.c)?arm(t,'×',go):go()}
+      else{const cat=catalogFull().find(c=>c.trade===blk.trade),cg=cat&&cat.groups.find(g=>g.name===nm);blk.groups.push({name:nm,items:(cg?cg.items:[]).map(n=>({name:n,c:null}))});
+        if(cat)blk.groups.sort((a,b)=>cat.groups.findIndex(g=>g.name===a.name)-cat.groups.findIndex(g=>g.name===b.name));saveP(p);all()}return}
+    if(t.dataset.deltr){const ti=+t.dataset.deltr;const go=()=>{p.struct.splice(ti,1);saveP(p);all()};p.struct[ti]&&p.struct[ti].groups.some(g=>g.items.some(i=>i.c))?arm(t,'이 공종 빼기',go):go();return}
+    if(t.id==='bAddTrBlk'){p.struct.push({trade:'',groups:[]});saveP(p);all();return}
     if(t.dataset.delit){const[ti,gi,ii]=t.dataset.delit.split(':').map(Number);const go=()=>{p.struct[ti].groups[gi].items.splice(ii,1);saveP(p);all()};p.struct[ti].groups[gi].items[ii].c?arm(t,'×',go):go()}
     if(t.dataset.delgrp){const[ti,gi]=t.dataset.delgrp.split(':').map(Number);const go=()=>{p.struct[ti].groups.splice(gi,1);saveP(p);all()};p.struct[ti].groups[gi].items.length?arm(t,'×',go):go()}
     if(t.dataset.deltrade){const ti=+t.dataset.deltrade;const go=()=>{p.struct.splice(ti,1);saveP(p);all()};p.struct[ti].groups.length?arm(t,'×',go):go()}
@@ -1155,7 +1170,7 @@ let ledAcct='sum',ledQ='',ledIns='';
 const insSel=p=>{const L=staffNames(),v=p.inspector||'';return `<select class="isel" data-lid="${esc(p.id)}" data-lf="inspector"><option value="">- 미지정 -</option>${(v&&!L.includes(v)?[v,...L]:L).map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</select>`};
 const nhBtn=p=>`<button class="nh ${p.noHw?'on':''}" data-hw="${esc(p.id)}" data-nh="${esc(p.id)}" title="하자관리가 필요 없는 건(구매·측정·A/S 등)">${p.noHw?'✓ 하자 대상 아님':'하자 대상 아님'}</button>`;
 const GONG0=['건축','전기','기계','소방','통신','환경','방재','승강기'];
-const gongNames=()=>Array.isArray(S.gongs)?S.gongs.filter(Boolean):GONG0;
+const gongNames=()=>catalogFull().map(c=>c.trade).filter(Boolean);
 const gongSel=(p,attrs)=>{const L=gongNames(),v=p.gong||'';return `<select class="isel" ${attrs}><option value="">-</option>${(v&&!L.includes(v)?[v,...L]:L).map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</select>`};
 const noDate=()=>P.filter(p=>!p.noHw&&!p.endDate&&!p.completed);
 const MONTHS=[3,4,5,6,7,8,9,10,11,12,1,2];
@@ -1538,8 +1553,7 @@ const grpHTML=g=>`<div class="f"><label>분야 <input class="cg in" value="${esc
 const insRow=(n,c)=>`<div class="insrow inl" style="margin-bottom:6px"><input type="color" value="${c}" class="ic"><input class="in iname" value="${esc(n)}" style="max-width:200px"><button class="x" data-delins title="목록에서 빼기">×</button></div>`;
 $('#bSet').onclick=()=>{
   openModal(`<h2>설정 <span class="hint">(모든 담당자에게 공통 적용)</span></h2>
-  <div class="sec"><h2>공종 목록 <span class="hint">예산 집행 공종 칸 선택지</span></h2><div id="gongRows" style="display:flex;flex-wrap:wrap;gap:6px">${gongNames().map(g=>`<span class="gchip"><input class="in gname" value="${esc(g)}"><button class="x" data-delg title="빼기">×</button></span>`).join('')}</div>
-    <div class="add" style="margin-top:8px"><input id="newGong" placeholder="공종 추가 (예: 조경)"><button id="addGong">추가</button></div></div>
+  <div class="sec"><h2>공종 · 분야 · 항목 <span class="hint">예산 집행 공종 칸과 하자관리 검사분야에 쓰입니다</span></h2><div id="catEd"></div></div>
   <div class="sec"><h2>담당자 · 달력 색상</h2><div id="insRows">${staffNames().map(n=>insRow(n,colorOf(n))).join('')}</div>
     <div class="add"><input id="newIns" placeholder="담당자 이름 추가"><button id="addIns">추가</button></div><div class="hint" style="margin-top:6px">여기 있는 이름이 담당 칸 선택 목록에 나옵니다. 이름을 바꾸면 그 담당자의 공사도 함께 바뀝니다. ×로 빼도 이미 지정된 공사의 담당은 그대로 남습니다.</div></div>
   <div class="sec"><h2>프로그램 업데이트 <span class="hint">현재 버전 ${esc(APPVER)}</span></h2><p class="hint" style="margin:0 0 8px">새 버전 파일(index.html)을 받으면 여기에 한 번만 올리세요. 모든 사람이 <b>새로고침(F5)</b>만 하면 새 버전으로 바뀝니다. 비밀번호·자료는 그대로입니다.</p>
@@ -1556,11 +1570,11 @@ $('#bSet').onclick=()=>{
     const before=staffNames(),rows=[...el.querySelectorAll('.insrow')];
     const colors={};rows.forEach(r=>{const n=r.querySelector('.iname').value.trim();if(n)colors[n]=r.querySelector('.ic').value});
     rows.forEach((r,i)=>{const old=before[i],n=r.querySelector('.iname').value.trim();if(old&&n&&old!==n){P.filter(p=>p.inspector===old).forEach(p=>{p.inspector=n;saveP(p)});C.filter(c=>c.inspector===old).forEach(c=>{c.inspector=n;commitC(c)})}});
-    S.colors=Object.assign({},S.colors,colors);S.staff=rows.map(r=>r.querySelector('.iname').value.trim()).filter(Boolean);S.gongs=[...new Set([...el.querySelectorAll('.gname')].map(x=>x.value.trim()).filter(Boolean))];
+    S.colors=Object.assign({},S.colors,colors);S.staff=rows.map(r=>r.querySelector('.iname').value.trim()).filter(Boolean);catApply();
 
     {const r=$('#s_phr').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');if(r&&!/^[\w.-]+\/[\w.-]+$/.test(r)){toast('사진 저장소는 아이디/이름 형식으로 넣어 주세요');return false}S.photoRepo=r&&r!==G.repo?r:''}
     S.tplOk=$('#s_ok').value;S.tplBad=$('#s_bad').value;S.autoKind=$('#s_kind').checked;S.minRows=+$('#s_rows').value||13;
-    saveSettings();all();toast('설정을 저장했습니다')});capFill()};
+    saveSettings();all();toast('설정을 저장했습니다')});catInit();capFill()};
 
 async function capFill(){const box=$('#capBox');if(!box)return;const repos=[...new Set([G.repo,S.photoRepo].filter(Boolean))];
   const rows=await Promise.all(repos.map(async r=>{const x=await repoSizeMB(r);const pct=x.mb==null?0:x.mb/1024*100;
@@ -1575,7 +1589,7 @@ const tplOf=p=>(p.struct||[]).map(t=>({trade:t.trade,groups:t.groups.map(g=>({na
 function tplOptions(){const L=S.tpls||[],mine=L.filter(x=>x.owner===me),oth=L.filter(x=>x.owner!==me);
   return '<option value="">템플릿 불러오기…</option>'+(mine.length?`<optgroup label="내 템플릿">${mine.map(x=>`<option value="u:${esc(x.id)}">${esc(x.name)}</option>`).join('')}</optgroup>`:'')
     +(oth.length?`<optgroup label="다른 담당자 템플릿">${oth.map(x=>`<option value="u:${esc(x.id)}">${esc(x.name)} (${esc(x.owner||'')})</option>`).join('')}</optgroup>`:'')
-    +`<optgroup label="기본 공종 (항목만 추가)">${S.catalog.map((t,i)=>`<option value="c:${i}">${esc(t.trade)}</option>`).join('')}</optgroup>`}
+}
 function tplSaveDlg(p){const mine=(S.tpls||[]).filter(x=>x.owner===me);
   openModal(`<h2>내 템플릿으로 저장</h2><p class="hint">지금 입력한 <b>공종·분야·항목과 체크, 하자발생내용·처리사항·비고</b>를 저장합니다 (처리일자는 빼고). 다음에 다른 공사에서 [템플릿 불러오기]로 고르면 그대로 채워집니다.</p>
   <div class="f"><label>템플릿 이름</label><input id="tpN" class="in" value="${esc((p.struct||[]).map(t=>t.trade).filter(Boolean).join('·')||'')} 기본" placeholder="예: 승강기 로프 교체"></div>
@@ -1591,6 +1605,27 @@ function tplMgr(){const L=S.tpls||[];
     if(m!=='ok')return;document.querySelectorAll('#tpList [data-tp]').forEach(r=>{const x=(S.tpls||[]).find(y=>y.id===r.dataset.tp),i=r.querySelector('.tpn');if(x&&i&&i.value.trim())x.name=i.value.trim()});
     S.tpls=(S.tpls||[]).filter(x=>!x._del);saveSettings();all();toast('저장했습니다')});
   $('#tpList').onclick=e=>{const d=e.target.dataset.tpdel;if(!d)return;const x=S.tpls.find(y=>y.id===d);x._del=!x._del;e.target.textContent=x._del?'삭제 취소':'삭제';e.target.closest('[data-tp]').style.opacity=x._del?.4:1}}
+/* ---------- 공종 > 분야 > 항목 목록 (설정) ---------- */
+function catalogFull(){const L=JSON.parse(JSON.stringify(S.catalog||[]));(Array.isArray(S.gongs)?S.gongs:(typeof GONG0!=='undefined'?GONG0:[])).forEach(n=>{if(n&&!L.some(c=>c.trade===n))L.push({trade:n,groups:[]})});return L}
+let catD=null,catT=0,catG=0,catDirty=false;
+function catInit(){catD=catalogFull();catT=0;catG=0;catDirty=false;catRender()}
+function catApply(){if(!catD)return;S.catalog=catD.filter(c=>c.trade.trim()).map(c=>({trade:c.trade.trim(),groups:c.groups.filter(g=>g.name.trim()).map(g=>({name:g.name.trim(),items:g.items.map(x=>x.trim()).filter(Boolean)}))}));S.gongs=S.catalog.map(c=>c.trade);catDirty=false}
+function catRender(){const box=$('#catEd');if(!box||!catD)return;const T=catD[catT],Gp=T&&T.groups[catG];
+  const col=(title,list,sel,kind,ph)=>`<div class="ccol"><div class="cch">${title}</div>${list.map((n,i)=>`<div class="crow ${i===sel?'on':''}" data-csel="${kind}:${i}"><input class="in" data-cren="${kind}:${i}" value="${esc(n)}"><button class="x" data-cdel="${kind}:${i}" title="삭제">×</button></div>`).join('')||'<div class="hint" style="padding:6px">없음</div>'}
+    <div class="add"><input placeholder="${ph}" data-cnew="${kind}"><button data-cadd="${kind}">추가</button></div></div>`;
+  box.innerHTML=`<div class="cgrid">${col('공종',catD.map(c=>c.trade),catT,'t','예: 방재')}${T?col(`분야 <span class="hint">${esc(T.trade)}</span>`,T.groups.map(g=>g.name),catG,'g','예: 승강기'):'<div class="ccol"></div>'}${Gp?col(`항목 <span class="hint">${esc(Gp.name)}</span>`,Gp.items,-1,'i','예: 로프'):'<div class="ccol"><div class="cch">항목</div><div class="hint" style="padding:6px">분야를 고르세요</div></div>'}</div>
+  <div class="inl" style="justify-content:space-between;margin-top:8px"><span class="hint" id="catSt">${catDirty?'<b style="color:#b54708">● 저장하지 않은 변경이 있습니다</b>':'공종을 누르면 분야, 분야를 누르면 항목이 나옵니다.'}</span><button class="btn pri" id="catSave">공종 목록 저장</button></div>`}
+document.addEventListener('click',e=>{const t=e.target;if(!t.closest||!t.closest('#catEd'))return;
+  const ch=()=>{catDirty=true;catRender()};
+  if(t.id==='catSave'){catApply();saveSettings();all();catRender();toast('공종 목록을 저장했습니다');return}
+  if(t.dataset.cdel){const[k,i]=t.dataset.cdel.split(':');if(k==='t'){catD.splice(+i,1);catT=Math.min(catT,catD.length-1);catG=0}else if(k==='g'){catD[catT].groups.splice(+i,1);catG=0}else catD[catT].groups[catG].items.splice(+i,1);ch();return}
+  if(t.dataset.cadd){const k=t.dataset.cadd,inp=t.parentNode.querySelector('input'),n=inp.value.trim();if(!n)return;
+    if(k==='t'){catD.push({trade:n,groups:[]});catT=catD.length-1;catG=0}else if(k==='g'){catD[catT].groups.push({name:n,items:[]});catG=catD[catT].groups.length-1}else catD[catT].groups[catG].items.push(n);ch();
+    const f=document.querySelector(`#catEd [data-cnew="${k}"]`);f&&f.focus();return}
+  const r=t.closest('[data-csel]');if(r&&t.tagName!=='INPUT'||r&&t.tagName==='INPUT'&&!r.classList.contains('on')){const[k,i]=r.dataset.csel.split(':');if(k==='t'){catT=+i;catG=0}else if(k==='g')catG=+i;else return;catRender();
+    const ii=document.querySelector(`#catEd [data-cren="${k}:${i}"]`);if(ii&&t.tagName==='INPUT')ii.focus()}});
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.cren)return;const[k,i]=t.dataset.cren.split(':');if(k==='t')catD[+i].trade=t.value;else if(k==='g')catD[catT].groups[+i].name=t.value;else catD[catT].groups[catG].items[+i]=t.value;catDirty=true;const st=$('#catSt');if(st)st.innerHTML='<b style="color:#b54708">● 저장하지 않은 변경이 있습니다</b>'});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&t.dataset&&t.dataset.cnew){e.preventDefault();const b=document.querySelector(`#catEd [data-cadd="${t.dataset.cnew}"]`);b&&b.click()}});
 const CONFIG=/*__CONFIG__*/{"repo":"","enc":null,"team":"건국대학교병원 건축시설팀"}/*__END__*/;
 const TEAMDIR=CONFIG.team,LSK='hajabosu.gh',FIXK='konkuk-bldg-hajabosu-2026',SSK='hajabosu.unlock';let curPw=null;
 const withCfg=(html,c)=>html.replace(/\/\*__CONFIG__\*\/[\s\S]*?\/\*__END__\*\//,'/*__CONFIG__*/'+JSON.stringify(c)+'/*__END__*/');
